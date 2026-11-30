@@ -2324,6 +2324,8 @@ function qualLink(l, email) {
   if (email) q.set('email', email);
   if (l.phone) q.set('phone', l.phone);
   if (m && m[1].trim() && m[1].trim() !== '—') q.set('brokerage', m[1].trim());
+  // 11-30b: names their city in the form's "how many more referrals" question.
+  if (l.city) q.set('city', l.city);
   return QUAL_PAGE + (q.toString() ? '?' + q.toString() : '');
 }
 
