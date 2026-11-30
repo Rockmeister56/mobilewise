@@ -2126,7 +2126,7 @@ async function sendDirectorEmail(l, to, note) {
     from_name:      caFromName(),
     subject:        'Becoming a LocalHome Territory Director',
     firstname:      first,
-    dynamic_letter: (note ? note + '\n\n' : 'Great speaking with you.\n\n')
+    dynamic_letter: (first ? 'Hi ' + first + ',\n\n' : '') + (note ? note + '\n\n' : 'Great speaking with you.\n\n')
       + 'Here is a two-minute video on becoming a LocalHome Network Territory '
       + 'Director, and what a territory can pay you every month:\n'
       + DIRECTOR_PAGE + '\n\n'
@@ -2404,7 +2404,7 @@ async function emailQualForm() {
       from_name:      caFromName(),
       subject:        'Your Territory Director application',
       firstname:      first,
-      dynamic_letter: (note ? note + '\n\n' : 'Great talking with you today.\n\n')
+      dynamic_letter: (first ? 'Hi ' + first + ',\n\n' : '') + (note ? note + '\n\n' : 'Great talking with you today.\n\n')
         + 'As promised, here is the short Territory Director application. It takes about '
         + '5 minutes, and your name and contact details are already filled in:\n'
         + qualLink(l, to) + '\n\n'
