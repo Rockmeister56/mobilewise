@@ -973,6 +973,7 @@ function renderQueueItem(l,today){
       <button class="qa qa-zoom" onclick="openZoomModal(${l.id})">\uD83D\uDCC5 Schedule Zoom</button>
       <button class="qa qa-hot" onclick="setStatus(${l.id},'\uD83D\uDD25 Hot')">\uD83D\uDD25 Hot</button>
       <button class="qa qa-note" onclick="openNoteModal(${l.id})">\uD83D\uDCDD Note</button>
+      <button class="qa qa-note" onclick="openEditModal(${l.id})" title="Fix the name, phone, email and the rest">\u270F\uFE0F Edit</button>
       <button class="qa qa-call" onclick="markClosedWon(${l.id})" style="color:#22c55e;border-color:rgba(34,197,94,0.35);background:rgba(34,197,94,0.08);">💰 Won</button>
       <button class="qa qa-dead" onclick="openDeadModal(${l.id})">\u274C Dead</button>
       ${l.audit_url?`<a class="qa" href="${esc(l.audit_url)}" target="_blank" rel="noopener noreferrer" style="color:#a855f7;border-color:rgba(168,85,247,0.35);background:rgba(168,85,247,0.08);text-decoration:none;display:inline-block;">🔍 GBP Audit</a>`:""}
@@ -1386,6 +1387,7 @@ function renderCalendar(){
         <button class="qa qa-call" onclick="setStatus(${l.id},'\u2705 Zoom Complete')">\u2705 Complete</button>
         <button class="qa qa-zoom" onclick="openZoomModal(${l.id})">\u270F\uFE0F Reschedule</button>
         <button class="qa qa-note" onclick="openNoteModal(${l.id})">\uD83D\uDCDD Note</button>
+      <button class="qa qa-note" onclick="openEditModal(${l.id})" title="Fix the name, phone, email and the rest">\u270F\uFE0F Edit</button>
         <button class="qa" onclick="openROIForLead(${l.id})" style="color:#f59e0b;border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);">📈 ROI Report</button>
       </div>
       ${l.sales_notes?`<div class="qi-note-box">\uD83D\uDCAC ${esc(l.sales_notes)}</div>`:""}
@@ -1607,6 +1609,92 @@ function openDeadModal(id){
   document.getElementById("actionModal").classList.add("open");
 }
 
+// ── EDIT A PROSPECT (11-30) ─────────────────────────────────────────────
+// Fix what came in wrong: name, phone, email, city, website and, for agents,
+// the brokerage (kept in the "Brokerage:" line of the agent profile notes).
+// Touches no pipeline field: status, callbacks and notes stay as they are.
+function editSplitName(n){
+  const parts=String(n||"").trim().split(/\s+/).filter(Boolean);
+  return {first:parts[0]||"", last:parts.slice(1).join(" ")};
+}
+function openEditModal(id){
+  modalLead=findLead(id); if(!modalLead) return;
+  const l=modalLead, agt=isAgent(l);
+  const nm=editSplitName(l.contact_name||(agt?l.company_name:""));
+  const bm=/^Brokerage:\s*(.*)$/m.exec(l.notes||"");
+  const broker=bm?bm[1].replace(/\s*\(office:.*\)\s*$/,"").replace(/^—$/,"").trim():"";
+  document.getElementById("modalTitle").textContent=`✏️ Edit — ${l.company_name||""}`;
+  document.getElementById("modalBody").innerHTML=`
+    <input type="hidden" id="m-edit" value="1">
+    ${agt?"":`<label>Business Name</label>
+    <input type="text" id="m-e-company" value="${esc(l.company_name||"")}">`}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px;">
+      <div><label>${agt?"First Name":"Contact First Name"}</label>
+      <input type="text" id="m-e-first" value="${esc(nm.first)}"></div>
+      <div><label>Last Name</label>
+      <input type="text" id="m-e-last" value="${esc(nm.last)}"></div>
+    </div>
+    ${agt?`<label>Brokerage</label>
+    <input type="text" id="m-e-broker" value="${esc(broker)}" placeholder="e.g. Compass">`:""}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px;">
+      <div><label>Phone</label>
+      <input type="tel" id="m-e-phone" value="${esc(l.phone||"")}"></div>
+      <div><label>City</label>
+      <input type="text" id="m-e-city" value="${esc(l.city||"")}"></div>
+    </div>
+    <label>Email</label>
+    <input type="email" id="m-e-email" value="${esc(l.email||"")}">
+    <label>${agt?"Zillow Profile Link":"Website"}</label>
+    <input type="url" id="m-e-web" value="${esc(l.website||"")}" placeholder="https://">
+    <div id="m-e-msg" style="font-size:0.75rem;color:#ef4444;min-height:1em;margin-top:4px;"></div>`;
+  document.getElementById("actionModal").classList.add("open");
+  setTimeout(()=>{const f=document.getElementById(agt?"m-e-first":"m-e-company"); if(f) f.focus();},50);
+}
+async function saveEditModal(){
+  const l=modalLead; if(!l) return;
+  const get=id=>{const e=document.getElementById(id); return e?e.value.trim():"";};
+  const msg=document.getElementById("m-e-msg");
+  const agt=isAgent(l);
+  const full=[get("m-e-first"),get("m-e-last")].filter(Boolean).join(" ");
+  const email=get("m-e-email");
+  const phone=get("m-e-phone");
+  let web=get("m-e-web");
+  if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){ msg.textContent="That email address does not look right."; return; }
+  if(phone && phone.replace(/\D/g,"").length<10){ msg.textContent="The phone number needs 10 digits."; return; }
+  if(web && !/^https?:\/\//i.test(web)) web="https://"+web;
+  const patch={contact_name:full||null, email:email||null, phone:phone||null, city:get("m-e-city")||null, website:web||null};
+  if(agt){
+    if(!full){ msg.textContent="Give the agent a name."; return; }
+    patch.company_name=full;                 // an agent card's big line is their name
+    const b=get("m-e-broker");
+    const notes=l.notes||"";
+    if(/^Brokerage:.*$/m.test(notes)){
+      const office=(/^Brokerage:.*?(\s*\(office:.*\))\s*$/m.exec(notes)||[])[1]||"";
+      patch.notes=notes.replace(/^Brokerage:.*$/m,"Brokerage: "+(b||"—")+office);
+    } else if(b){
+      patch.notes=(notes?notes+"\n":"")+"Brokerage: "+b;
+    }
+  } else {
+    const co=get("m-e-company");
+    if(!co){ msg.textContent="The business name cannot be empty."; return; }
+    patch.company_name=co;
+  }
+  try{
+    const res=await sb("PATCH","leads",patch,`?id=eq.${l.id}`);
+    if(res && res.ok===false) throw new Error("status "+res.status);
+    Object.assign(l,patch);
+    closeModal();
+    toast("✓ Saved");
+    ["renderQueue","renderPipeline","renderAll","renderAgents","renderB2B"].forEach(function(f){
+      try{ if(typeof window[f]==="function") window[f](); }catch(e){}
+    });
+  }catch(e){
+    console.error("edit save failed:",e);
+    msg.textContent="Could not save. Try again.";
+  }
+}
+window.openEditModal=openEditModal;
+
 async function saveModal(){
   if(!modalLead) return;
   const patch={};
@@ -1616,6 +1704,9 @@ async function saveModal(){
   const fudateEl=get("m-fudate");
   const zoomEl=get("m-zoom");
   const zoomdateEl=get("m-zoomdate");
+
+  // 11-30: the Edit form saves on its own too (contact details only).
+  if(get("m-edit")){ await saveEditModal(); return; }
 
   // Broker info saves on its own and stops here. It touches no pipeline
   // field, so it must not fall through into the status, callback and
