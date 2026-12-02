@@ -384,6 +384,12 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
   <div class="section-hdr">
     <div class="section-title">🏡 Agents — Territory Director recruiting</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <!-- 12-01: batches. "Current batch" = agents not exported yet. -->
+      <select id="agtBatch" onchange="renderAgents()" title="Which batch of agents to show" style="background:var(--surface2);border:1px solid rgba(168,85,247,0.45);border-radius:20px;color:var(--text);font-size:0.75rem;padding:6px 12px;outline:none;font-family:inherit;">
+        <option value="__current">📥 Current batch</option>
+        <option value="__all">All batches</option>
+      </select>
+      <button id="agtBatchBtn" class="btn btn-ghost" onclick="agentBatchAction()" style="border-color:rgba(168,85,247,0.45);color:#a855f7;font-size:0.75rem;">📦 Export batch</button>
       <select id="agtStatus" onchange="renderAgents()" style="background:var(--surface2);border:1px solid var(--border);border-radius:20px;color:var(--text);font-size:0.75rem;padding:6px 12px;outline:none;font-family:inherit;">
         <option value="">All active agents</option>
         <option value="due">⏰ Follow-up due</option>
@@ -1178,10 +1184,15 @@ function renderAgents(){
   const today=new Date().toISOString().slice(0,10);
   const stF=(document.getElementById("agtStatus")||{}).value||"";
   const grF=(document.getElementById("agtGroup")||{}).value||"";
+  agentBatchPaint();
+  const btF=(document.getElementById("agtBatch")||{}).value||"__current";
 
   let leads=agentLeads.filter(l=>{
     const ss=l.sales_status||"🆕 New";
     if(AGENT_DEAD.includes(ss)) return false;
+    // 12-01: batch filter
+    if(btF==="__current" && l.agent_batch) return false;
+    if(btF!=="__current" && btF!=="__all" && l.agent_batch!==btF) return false;
     if(grF && agentGroup(l)!==grF) return false;
     if(stF==="due") return !!(l.follow_up_date&&l.follow_up_date<=today);
     if(stF) return ss===stF;
@@ -1202,7 +1213,9 @@ function renderAgents(){
 
   if(!leads.length){
     el.innerHTML='<div style="text-align:center;padding:40px;color:var(--muted);font-size:0.85rem;">'
-      +(agentLeads.length
+      +(agentLeads.length && btF==="__current" && !stF && !grF
+        ? 'Current batch is empty. Send the next agents over from the <a href="https://localhomenetwork.netlify.app/agent-finder.html" target="_blank" rel="noopener" style="color:#0ea5e9;">Agent Finder</a>. Earlier batches are in the 📦 list above.'
+        : agentLeads.length
         ? agentLeads.length+" agent"+(agentLeads.length===1?"":"s")+" loaded, but none match this filter."
         : 'No agents yet. Open the <a href="https://localhomenetwork.netlify.app/agent-finder.html" target="_blank" rel="noopener" style="color:#0ea5e9;">Agent Finder</a>, score a few and send them over.')
       +'</div>';
@@ -1210,6 +1223,97 @@ function renderAgents(){
   }
   el.innerHTML=leads.map(l=>renderQueueItem(l,today)).join("");
 }
+
+// ── AGENT BATCHES (12-01) ────────────────────────────────────────────────
+// Work a batch (say 200 Zillow agents), export them all at once as a
+// voicemail CSV (phone,first name, no header: the same format as the other
+// voicemail exports), and save them as a named batch (leads.agent_batch).
+// "Current batch" then starts empty for the next 200. Old batches stay one
+// pick away, and can be exported again. Statuses are not changed.
+// Needs SQL-12-01-agent-batches.sql (MobileWise) once.
+function agentOwnerOk(l){
+  const sel=document.getElementById("agtOwner");
+  const want=sel&&sel.style.display!=="none"?sel.value:"";
+  if(!want) return true;
+  const who=want==="me"?(CALLER_ID||"brett"):want;
+  return who==="none"?!l.assigned_to:l.assigned_to===who;
+}
+function agentBatchNames(){
+  // newest first, by when the batch was saved
+  const seen={};
+  agentLeads.forEach(l=>{ if(l.agent_batch){ const t=l.agent_batch_at||""; if(!seen[l.agent_batch]||t>seen[l.agent_batch]) seen[l.agent_batch]=t; } });
+  return Object.keys(seen).sort((a,b)=>seen[b].localeCompare(seen[a]));
+}
+function agentBatchPaint(){
+  const sel=document.getElementById("agtBatch"); if(!sel) return;
+  const cur=sel.value||"__current";
+  const names=agentBatchNames();
+  sel.innerHTML='<option value="__current">📥 Current batch</option>'
+    +names.map(n=>'<option value="'+esc(n)+'">📦 '+esc(n)+'</option>').join("")
+    +'<option value="__all">All batches</option>';
+  sel.value=(cur==="__current"||cur==="__all"||names.indexOf(cur)!==-1)?cur:"__current";
+  const btn=document.getElementById("agtBatchBtn");
+  if(btn) btn.textContent=sel.value==="__current"?"📦 Export batch":sel.value==="__all"?"📦 Export batch":"⬇ Re-export this batch";
+}
+function agentBatchCsv(list){
+  let csv="", noPhone=0, n=0;
+  list.forEach(l=>{
+    const phone=(l.phone||"").replace(/\D/g,"");
+    if(phone.length<10){ noPhone++; return; }
+    const first=((l.contact_name||l.company_name||"").trim().split(/\s+/)[0]||"Friend").replace(/[",]/g,"");
+    csv+=phone+","+first+"\n"; n++;
+  });
+  return {csv,n,noPhone};
+}
+function agentBatchDownload(csv,name){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download="voicemail-"+String(name).replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"").toLowerCase()+".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+async function agentBatchAction(){
+  const sel=document.getElementById("agtBatch");
+  const which=sel?sel.value:"__current";
+  // Re-export an old batch: download only, nothing changes.
+  if(which!=="__current"&&which!=="__all"){
+    const list=agentLeads.filter(l=>l.agent_batch===which&&agentOwnerOk(l));
+    const r=agentBatchCsv(list);
+    if(!r.n){ toast("No phone numbers in "+which); return; }
+    agentBatchDownload(r.csv,which);
+    toast("⬇ "+which+": "+r.n+" numbers"+(r.noPhone?" ("+r.noPhone+" without a phone)":""));
+    return;
+  }
+  // Close the current batch: everything not yet in a batch, for the owner shown.
+  const list=agentLeads.filter(l=>!l.agent_batch&&agentOwnerOk(l)&&!AGENT_DEAD.includes(l.sales_status||"🆕 New"));
+  if(!list.length){ toast("Nothing in the current batch"); return; }
+  const r=agentBatchCsv(list);
+  const d=new Date();
+  const suggested="Batch "+(agentBatchNames().length+1)+" · "+d.toLocaleDateString("en-US",{month:"short",day:"numeric"});
+  const name=prompt("Export "+list.length+" agent"+(list.length===1?"":"s")+" to a voicemail CSV ("+r.n+" with a phone"
+    +(r.noPhone?", "+r.noPhone+" without":"")+") and save them as a batch.\n\n"
+    +"They leave Current batch, so you start fresh with the next ones. You can still pick the batch from the list.\n\nBatch name:",suggested);
+  if(name===null) return;
+  const nm=(name||"").trim()||suggested;
+  if(agentBatchNames().indexOf(nm)!==-1&&!confirm('"'+nm+'" already exists. Add these to it?')) return;
+  const at=d.toISOString();
+  const ids=list.map(l=>l.id);
+  try{
+    for(let i=0;i<ids.length;i+=100){
+      const res=await sb("PATCH","leads",{agent_batch:nm,agent_batch_at:at},"?id=in.("+ids.slice(i,i+100).join(",")+")");
+      if(res&&res.ok===false) throw new Error("status "+res.status);
+    }
+  }catch(e){
+    console.error("batch save failed:",e);
+    toast("Could not save the batch. Has SQL-12-01-agent-batches.sql been run? Nothing was downloaded.");
+    return;
+  }
+  list.forEach(l=>{ l.agent_batch=nm; l.agent_batch_at=at; });
+  if(r.n) agentBatchDownload(r.csv,nm);
+  if(sel) sel.value="__current";
+  renderAgents();
+  toast("📦 "+nm+" saved: "+r.n+" numbers downloaded"+(r.noPhone?", "+r.noPhone+" had no phone":"")+". Current batch is empty.");
+}
+window.agentBatchAction=agentBatchAction;
 
 function renderQueue(){
   const today=new Date().toISOString().slice(0,10);
