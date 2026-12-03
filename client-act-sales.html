@@ -896,7 +896,9 @@ function updateAgentBadge(){
   ab.textContent=agentLeads.filter(l=>{
     const ss=l.sales_status||"\uD83C\uDD95 New";
     if(AGENT_DEAD.includes(ss)) return false;
-    return (l.follow_up_date&&l.follow_up_date<=today) || ss==="\uD83C\uDD95 New";
+    // 12-03c: follow-ups due count from any batch; new agents only from the
+    // Current batch (a saved batch, like one on hold, is not waiting for a call).
+    return (l.follow_up_date&&l.follow_up_date<=today) || (ss==="\uD83C\uDD95 New" && !l.agent_batch);
   }).length;
   renderAgents();
 }
@@ -1194,8 +1196,9 @@ function renderAgents(){
   let leads=agentLeads.filter(l=>{
     const ss=l.sales_status||"🆕 New";
     if(AGENT_DEAD.includes(ss)) return false;
-    // 12-01: batch filter
-    if(btF==="__current" && l.agent_batch) return false;
+    // 12-01: batch filter. 12-03c: "Follow-up due" looks across every batch,
+    // so a callback in an older batch is never hidden.
+    if(btF==="__current" && l.agent_batch && stF!=="due") return false;
     if(btF!=="__current" && btF!=="__all" && l.agent_batch!==btF) return false;
     if(grF && agentGroup(l)!==grF) return false;
     if(stF==="due") return !!(l.follow_up_date&&l.follow_up_date<=today);
@@ -3828,7 +3831,8 @@ window.openROIForLead = openROIForLead;
     ab.textContent = ownerFiltered(agentLeads).filter(function (l) {
       var ss = l.sales_status || '🆕 New';
       if (AGENT_DEAD.includes(ss)) return false;
-      return (l.follow_up_date && l.follow_up_date <= today) || ss === '🆕 New';
+      // 12-03c: same rule as the base bubble: new only in the Current batch.
+      return (l.follow_up_date && l.follow_up_date <= today) || (ss === '🆕 New' && !l.agent_batch);
     }).length;
   }
 
