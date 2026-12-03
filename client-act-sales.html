@@ -397,6 +397,7 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
         <option value="📱 Left Voicemail">📱 Left Voicemail</option>
         <option value="📞 Called — No Answer">📞 No Answer</option>
         <option value="📨 Director Page Sent">📨 Director page sent</option>
+        <option value="🏢 Broker Video Sent">🏢 Broker video sent</option>
         <option value="📝 Qualification Sent">📝 Qualification form sent</option>
         <option value="📅 Zoom Scheduled">📅 Zoom Scheduled</option>
         <option value="🔥 Hot">🔥 Hot</option>
@@ -516,7 +517,7 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
 <!-- SEND DIRECTOR PAGE (agents) -->
 <div class="modal-bg" id="dirModal">
   <div class="modal" style="border-color:rgba(14,165,233,0.4);">
-    <h3 style="color:#0ea5e9;">🏡 Send the Territory Director page</h3>
+    <h3 id="dirTitle" style="color:#0ea5e9;">🏡 Send the Territory Director page</h3>
     <div id="dirWho" style="margin-bottom:6px;"></div>
     <div id="dirHistory" style="display:none;font-size:0.78rem;color:#38bdf8;background:rgba(14,165,233,0.08);border-radius:8px;padding:8px 11px;margin-top:8px;"></div>
     <label for="dirEmail">Their email</label>
@@ -527,7 +528,7 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
     <div id="dirDays" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
     <input id="dirDate" type="date" style="margin-top:8px;">
     <div style="font-size:0.72rem;color:var(--muted);margin-top:8px;line-height:1.5;">
-      Sending marks them <b>📨 Director Page Sent</b>, notes the date, and puts them back in front of you on the follow-up day.
+      <span id="dirMarkNote">Sending marks them <b>📨 Director Page Sent</b>, notes the date, and puts them back in front of you on the follow-up day.</span>
     </div>
     <div class="modal-actions" style="flex-wrap:wrap;">
       <button class="btn btn-ghost" onclick="closeDirectorModal()">Cancel</button>
@@ -627,6 +628,8 @@ const STAGES = [
   // Agents only: the Territory Director page went out. Kept off the
   // mortgage pipeline board (agentOnly) so it does not add an empty column.
   {key:"\uD83D\uDCE8 Director Page Sent", color:"#0ea5e9", agentOnly:true},
+  // 12-03: the Exclusive Broker Territory video went to a Managing Broker.
+  {key:"🏢 Broker Video Sent", color:"#f59e0b", agentOnly:true},
   // Agents only: Brett sent the Territory Director qualification form after the Zoom.
   {key:"\uD83D\uDCDD Qualification Sent", color:"#f59e0b", agentOnly:true},
   {key:"\uD83D\uDD25 Hot",                color:"#ef4444"},
@@ -972,6 +975,7 @@ function renderQueueItem(l,today){
     ${zoomBox}${noteBox}${fuBox}
     <div class="qi-actions">
       ${agt?`<button class="qa" onclick="openDirectorModal(${l.id})" style="color:#0ea5e9;border-color:rgba(14,165,233,0.45);background:rgba(14,165,233,0.1);font-weight:700;">\uD83C\uDFE1 Send Director page</button>`:""}
+      ${agt?`<button class="qa" onclick="openDirectorModal(${l.id},'broker')" style="color:#f59e0b;border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.1);font-weight:700;">🏢 Send Broker video</button>`:""}
       ${agt?`<button class="qa" onclick="openQualModal(${l.id})" style="color:#f59e0b;border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.1);font-weight:700;">\uD83D\uDCDD Send qualification form</button>`:""}
       <button class="qa qa-call" onclick="logCall(${l.id},'spoke')">\u2705 Spoke With</button>
       <button class="qa qa-call" onclick="logCall(${l.id},'noanswer')">\uD83D\uDCDE No Answer</button>
@@ -2221,6 +2225,29 @@ function scriptPaint() {
 // ============================================================================
 var DIRECTOR_PAGE = 'https://localhomenetwork.netlify.app/territory-director';
 var DIRECTOR_CALC = 'https://localhomenetwork.netlify.app/territory-director-earnings';
+// 12-03: the Exclusive Broker Territory video page, for Managing Brokers.
+// A teaser: no prices or residuals in the page or this email.
+var BROKER_PAGE = 'https://localhomenetwork.netlify.app/broker-territory';
+var dirMode = 'director';   // 'director' or 'broker', set when the popup opens
+function dirLink() { return dirMode === 'broker' ? BROKER_PAGE : DIRECTOR_PAGE; }
+async function sendBrokerEmail(l, to, note) {
+  var first = ((l.contact_name || l.company_name || '').trim().split(/\s+/)[0]) || '';
+  await emailjs.send('service_b9bppgb', 'template_h7ar1lf', {
+    user_email:     to,
+    reply_to:       'pro.refersystem@gmail.com',
+    from_name:      caFromName(),
+    subject:        'The LocalHome Exclusive Broker Territory',
+    firstname:      first,
+    dynamic_letter: (first ? 'Hi ' + first + ',\n\n' : '') + (note ? note + '\n\n' : 'Great speaking with you.\n\n')
+      + 'Here is a short video on the LocalHome Network Exclusive Broker Territory: how one '
+      + 'Orange County brokerage can turn local home-service pros into a listing pipeline '
+      + 'that belongs to the brokerage:\n'
+      + BROKER_PAGE + '\n\n'
+      + 'If it looks like a fit, there is a button under the video to request a meeting, '
+      + 'and I will show you the live network in person.\n\n'
+      + replyLine()
+  });
+}
 
 // The email itself. Shared by the card popup and Script & Call.
 async function sendDirectorEmail(l, to, note) {
@@ -2251,19 +2278,21 @@ function addDays(n) {
 // Records that the page went out: the stage, the follow-up date, and a
 // dated line at the top of the sales notes so the history is on the card.
 var DIR_SENT = '📨 Director Page Sent';
+var BRK_SENT = '🏢 Broker Video Sent';
 async function logDirectorSent(l, how, followUp) {
   var today = addDays(0);
-  var line = '📨 ' + shortDay(today) + whoTag() + ': Director page ' + how
+  var brk = dirMode === 'broker';
+  var line = (brk ? '🏢 ' : '📨 ') + shortDay(today) + whoTag() + (brk ? ': Broker video ' : ': Director page ') + how
            + (followUp ? ' · follow up ' + shortDay(followUp) : '');
   var patch = {
-    sales_status:   DIR_SENT,
+    sales_status:   brk ? BRK_SENT : DIR_SENT,
     follow_up_date: followUp || l.follow_up_date || null,
     sales_notes:    line + (l.sales_notes ? '\n' + l.sales_notes : '')
   };
   var res = await sb('PATCH', 'leads', patch, '?id=eq.' + l.id);
   if (res && res.ok === false) {
     // If the database will not take the new stage name, keep the rest.
-    console.warn('Director Page Sent stage refused, using Proposal Sent:', res.status);
+    console.warn((brk ? 'Broker Video Sent' : 'Director Page Sent') + ' stage refused, using Proposal Sent:', res.status);
     patch.sales_status = '📄 Proposal Sent';
     res = await sb('PATCH', 'leads', patch, '?id=eq.' + l.id);
     if (res && res.ok === false) throw new Error('Could not save to Client Act (' + res.status + ')');
@@ -2274,13 +2303,20 @@ async function logDirectorSent(l, how, followUp) {
 
 // ── the card popup ──
 var dirLead = null, dirFollow = null;
-function openDirectorModal(id) {
+function openDirectorModal(id, mode) {
   dirLead = findLead(id); if (!dirLead) return;
   var l = dirLead;
+  dirMode = mode === 'broker' ? 'broker' : 'director';
+  var brk = dirMode === 'broker';
+  document.getElementById('dirTitle').textContent = brk ? '🏢 Send the Broker Territory video' : '🏡 Send the Territory Director page';
+  document.getElementById('dirTitle').style.color = brk ? '#f59e0b' : '#0ea5e9';
+  document.getElementById('dirMarkNote').innerHTML = brk
+    ? 'Sending marks them <b>🏢 Broker Video Sent</b>, notes the date, and puts them back in front of you on the follow-up day.'
+    : 'Sending marks them <b>📨 Director Page Sent</b>, notes the date, and puts them back in front of you on the follow-up day.';
   document.getElementById('dirWho').innerHTML =
       '<div style="font-size:1.05rem;font-weight:700;color:#fff;">' + esc(l.company_name || '') + '</div>'
     + (l.phone ? '<div style="font-size:0.85rem;color:var(--accent);">' + esc(l.phone) + '</div>' : '');
-  var hist = (l.sales_notes || '').split('\n').filter(function (x) { return /Director page/.test(x); });
+  var hist = (l.sales_notes || '').split('\n').filter(function (x) { return (brk ? /Broker video/ : /Director page/).test(x); });
   var h = document.getElementById('dirHistory');
   h.style.display = hist.length ? 'block' : 'none';
   h.textContent = hist.length ? 'Already sent: ' + hist.join(' | ') : '';
@@ -2319,7 +2355,8 @@ async function emailDirectorPage() {
   var btn = document.getElementById('dirSendBtn');
   btn.disabled = true; btn.textContent = 'Sending…';
   try {
-    await sendDirectorEmail(l, to, (document.getElementById('dirNote').value || '').trim());
+    var nt = (document.getElementById('dirNote').value || '').trim();
+    if (dirMode === 'broker') await sendBrokerEmail(l, to, nt); else await sendDirectorEmail(l, to, nt);
   } catch (e) {
     console.error('Director page send failed:', e);
     btn.disabled = false; btn.textContent = '✉️ Email it';
@@ -2330,7 +2367,7 @@ async function emailDirectorPage() {
     if (to !== (l.email || '')) { await sb('PATCH', 'leads', { email: to }, '?id=eq.' + l.id); l.email = to; }
     var fu = dirFollowDate();
     await logDirectorSent(l, 'emailed to ' + to, fu);
-    toast('🏡 Sent to ' + to + ' · follow up ' + shortDay(fu));
+    toast((dirMode === 'broker' ? '🏢' : '🏡') + ' Sent to ' + to + ' · follow up ' + shortDay(fu));
   } catch (e) {
     console.error(e);
     toast('Email sent, but the follow-up did not save. Set it with No Answer / Left VM.');
@@ -2341,12 +2378,13 @@ async function emailDirectorPage() {
 function copyDirectorLink() {
   var l = dirLead; if (!l) return;
   var fu = dirFollowDate();
-  navigator.clipboard.writeText(DIRECTOR_PAGE).then(function () {
+  var link = dirLink();
+  navigator.clipboard.writeText(link).then(function () {
     logDirectorSent(l, 'link copied (sent by you)', fu).then(function () {
       toast('📋 Link copied · follow up ' + shortDay(fu));
     }, function () { toast('Link copied, but the follow-up did not save'); });
     closeDirectorModal();
-  }, function () { window.prompt('Copy this link:', DIRECTOR_PAGE); });
+  }, function () { window.prompt('Copy this link:', link); });
 }
 
 // Opens the messages app (phone, or Phone Link on Windows) with the text
@@ -2356,8 +2394,10 @@ function textDirectorLink() {
   var first = ((l.contact_name || l.company_name || '').trim().split(/\s+/)[0]) || '';
   var note = (document.getElementById('dirNote').value || '').trim();
   var body = (first ? 'Hi ' + first + ', ' : '') + (note ? note + ' ' : '')
-    + 'here is the two-minute video on becoming a LocalHome Network Territory Director: '
-    + DIRECTOR_PAGE + ' - ' + caSignOff();
+    + (dirMode === 'broker'
+        ? 'here is the short video on the LocalHome Network Exclusive Broker Territory: ' + BROKER_PAGE
+        : 'here is the two-minute video on becoming a LocalHome Network Territory Director: ' + DIRECTOR_PAGE)
+    + ' - ' + caSignOff();
   var num = (l.phone || '').replace(/\D/g, '');
   document.getElementById('dirTextBtn').href = 'sms:' + num + '?&body=' + encodeURIComponent(body);
   var fu = dirFollowDate();
@@ -2370,6 +2410,7 @@ function textDirectorLink() {
 
 // ── the button inside Script & Call: same email, logged, 3-day follow-up ──
 async function sendDirectorPage() {
+  dirMode = 'director';   // 12-03: this button always sends the Director page
   var l = scriptLead;
   var input = document.getElementById('scriptEmailInput');
   var to = (input.value || '').trim();
