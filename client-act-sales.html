@@ -384,6 +384,8 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
   <div class="section-hdr">
     <div class="section-title">🏡 Agents — Territory Director recruiting</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <!-- 12-07c: Find a Broker - brokerage name -> broker of record -> Zillow. -->
+      <button class="btn" onclick="openFindBroker()" style="background:#f59e0b;color:#111;font-weight:800;font-size:0.78rem;">🔎 Find a Broker</button>
       <!-- 12-01: batches. "Current batch" = agents not exported yet. -->
       <select id="agtBatch" onchange="renderAgents()" title="Which batch of agents to show" style="background:var(--surface2);border:1px solid rgba(168,85,247,0.45);border-radius:20px;color:var(--text);font-size:0.75rem;padding:6px 12px;outline:none;font-family:inherit;">
         <option value="__current">📥 Current batch</option>
@@ -535,6 +537,28 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
       <button class="btn btn-ghost" onclick="copyDirectorLink()">📋 Copy link</button>
       <a class="btn btn-ghost" id="dirTextBtn" href="#" onclick="return textDirectorLink();" style="text-decoration:none;">💬 Text it</a>
       <button class="btn" id="dirSendBtn" onclick="emailDirectorPage()" style="background:#0ea5e9;color:#fff;">✉️ Email it</button>
+    </div>
+  </div>
+</div>
+
+<!-- 12-07c: FIND A BROKER -->
+<div class="modal-bg" id="fbModal">
+  <div class="modal" style="border-color:rgba(245,158,11,0.5);max-width:560px;">
+    <h3 style="color:#f59e0b;">🔎 Find a Broker</h3>
+    <div style="font-size:0.78rem;color:var(--muted);line-height:1.6;background:rgba(245,158,11,0.07);border-radius:8px;padding:9px 12px;">
+      <b style="color:var(--text);">How it works</b><br>
+      1. Type the <b>brokerage name</b> from your list (or its website, or its DRE number) and press <b>Find</b>.<br>
+      2. It looks the brokerage up on the California DRE and shows the <b>broker in charge</b> (the Designated Officer).<br>
+      3. Press <b>Find on Zillow</b> to open their Zillow profile, then send them to Client Act with Agent Finder as usual.
+    </div>
+    <label for="fbQ">Brokerage name, website or DRE #</label>
+    <input id="fbQ" type="text" placeholder="Surterre Properties" onkeydown="if(event.key==='Enter')fbSearch();">
+    <label for="fbCity">City <span style="font-weight:400;text-transform:none;letter-spacing:0;">(optional: narrows a common name)</span></label>
+    <input id="fbCity" type="text" placeholder="Newport Beach" onkeydown="if(event.key==='Enter')fbSearch();">
+    <div id="fbOut" style="font-size:0.82rem;line-height:1.6;margin-top:10px;min-height:1.2em;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeFindBroker()">Close</button>
+      <button class="btn" id="fbBtn" onclick="fbSearch()" style="background:#f59e0b;color:#111;font-weight:800;">Find</button>
     </div>
   </div>
 </div>
@@ -1760,7 +1784,7 @@ function openEditModal(id){
     <div style="margin-top:12px;padding:10px 12px;border:1px solid rgba(245,158,11,0.45);border-radius:10px;background:rgba(245,158,11,0.07);">
       <label style="margin-top:0;">🔎 Find the broker</label>
       <div style="display:flex;gap:6px;">
-        <input type="text" id="m-e-find" value="${esc(/zillow\.com/i.test(l.website||"")?"":(l.website||""))}" placeholder="Brokerage website or DRE #" style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();findBroker();}">
+        <input type="text" id="m-e-find" value="${esc(/zillow\.com/i.test(l.website||"")?"":(l.website||""))}" placeholder="Brokerage name, website or DRE #" style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();findBroker();}">
         <button type="button" class="qa" onclick="findBroker()" style="white-space:nowrap;color:#f59e0b;border-color:rgba(245,158,11,0.45);font-weight:700;">Find</button>
       </div>
       <div id="m-e-found" style="font-size:0.78rem;line-height:1.55;margin-top:6px;"></div>
@@ -1833,12 +1857,14 @@ async function findBroker(){
   const box=document.getElementById("m-e-found");
   const q=(document.getElementById("m-e-find").value||"").trim();
   if(!q){ box.innerHTML='<span style="color:#ef4444;">Type the brokerage website, or its DRE number.</span>'; return; }
-  const digits=q.replace(/\D/g,"");
-  const isDre=/^[\d\s#-]+$/.test(q.replace(/^(cal\s*)?dre\s*/i,"")) && digits.length>=7 && digits.length<=8;
-  box.innerHTML='<span style="color:#94a3b8;">Looking it up… (reading the website and the DRE page)</span>';
+  box.innerHTML='<span style="color:#94a3b8;">Looking it up on the DRE…</span>';
   try{
-    const r=await fetch(BROKER_LOOKUP+(isDre?"?dre="+digits:"?site="+encodeURIComponent(q)));
+    const r=await fetch(brokerQuery(q,""));
     const d=await r.json();
+    if(d.choose && d.matches){
+      box.innerHTML='<span style="color:#f59e0b;">'+esc(d.error)+'</span>'+matchList(d.matches,"pickEditMatch");
+      brokerFound=null; return;
+    }
     if(!d.ok){
       box.innerHTML='<span style="color:#ef4444;">'+esc(d.error||"Nothing found.")+'</span>'
         +(d.found&&d.found.length?'<br><span style="color:#94a3b8;">DRE numbers on the site: '+esc(d.found.join(", "))+'</span>':"");
@@ -1850,8 +1876,8 @@ async function findBroker(){
       +esc(d.brokerage.name)+' · DRE '+esc(d.brokerage.dre)+(d.brokerage.city?' · '+esc(d.brokerage.city):"")+'</div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;">'
       +'<button type="button" class="qa" onclick="useBroker()" style="color:#10b981;border-color:rgba(16,185,129,0.45);font-weight:700;">✓ Use this</button>'
-      +(d.searchUrl?'<a class="qa" href="'+esc(d.searchUrl)+'" target="_blank" rel="noopener" style="text-decoration:none;">Search their site ↗</a>':"")
-      +'<a class="qa" href="'+esc(d.broker.url||d.brokerage.url)+'" target="_blank" rel="noopener" style="text-decoration:none;">DRE page ↗</a>'
+      +(d.searchUrl?'<a class="qa" href="'+esc(d.searchUrl)+'" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text);">Search their site ↗</a>':"")
+      +'<a class="qa" href="'+esc(d.broker.url||d.brokerage.url)+'" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text);">DRE page ↗</a>'
       +'</div>';
   }catch(e){
     console.error("broker lookup failed:",e);
@@ -1874,6 +1900,76 @@ function useBroker(){
     '<div style="color:#10b981;margin-top:6px;">Filled in. Press Save to keep it; the DRE numbers go into the notes. Search their site for the email and phone.</div>');
 }
 window.findBroker=findBroker; window.useBroker=useBroker;
+
+// ── 12-07c: what was typed decides the search ──
+//   8 digits (or "DRE 01200533")        -> that licence
+//   something.com (a dot, no spaces)     -> read the website for its DRE number
+//   anything else                        -> the DRE's company-name search
+function brokerQuery(q,city){
+  const t=String(q||"").trim(), digits=t.replace(/\D/g,"");
+  if(/^[\d\s#-]+$/.test(t.replace(/^(cal\s*)?(dre|bre|lic(ense)?)\W*/i,"")) && digits.length>=7 && digits.length<=8)
+    return BROKER_LOOKUP+"?dre="+digits;
+  if(/^(https?:\/\/)?[^\s]+\.[a-z]{2,}(\/\S*)?$/i.test(t)) return BROKER_LOOKUP+"?site="+encodeURIComponent(t);
+  return BROKER_LOOKUP+"?name="+encodeURIComponent(t)+(city?"&city="+encodeURIComponent(city):"");
+}
+function matchList(ms,fn){
+  return '<div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;">'+ms.map(function(m){
+    return '<button type="button" class="qa" onclick="'+fn+'(\''+m.id+'\')" style="text-align:left;justify-content:flex-start;">'
+      +'<b>'+esc(m.name)+'</b>&nbsp;· '+esc(m.city||"")+' <span style="color:#94a3b8;">· DRE '+m.id+'</span></button>';
+  }).join("")+'</div>';
+}
+function pickEditMatch(id){ document.getElementById("m-e-find").value=id; findBroker(); }
+window.pickEditMatch=pickEditMatch;
+
+// ── 12-07c: FIND A BROKER window (Agents tab) ──
+let fbFound=null;
+function openFindBroker(){
+  document.getElementById("fbOut").innerHTML="";
+  document.getElementById("fbModal").classList.add("open");
+  setTimeout(function(){document.getElementById("fbQ").focus();},50);
+}
+function closeFindBroker(){ document.getElementById("fbModal").classList.remove("open"); }
+async function fbSearch(dreId){
+  const out=document.getElementById("fbOut"), btn=document.getElementById("fbBtn");
+  const q=dreId||(document.getElementById("fbQ").value||"").trim();
+  const city=dreId?"":(document.getElementById("fbCity").value||"").trim();
+  if(!q){ out.innerHTML='<span style="color:#ef4444;">Type the brokerage name first.</span>'; return; }
+  btn.disabled=true; fbFound=null;
+  out.innerHTML='<span style="color:#94a3b8;">Looking it up on the California DRE…</span>';
+  try{
+    const d=await (await fetch(brokerQuery(q,city))).json();
+    if(d.choose && d.matches){
+      out.innerHTML='<span style="color:#f59e0b;">'+esc(d.error)+' Adding the city narrows it.</span>'+matchList(d.matches,"fbSearch");
+      return;
+    }
+    if(!d.ok){ out.innerHTML='<span style="color:#ef4444;">'+esc(d.error||"Nothing found.")+'</span>'; return; }
+    fbFound=d;
+    const b=d.broker, br=d.brokerage;
+    out.innerHTML='<div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;">'
+      +'<div style="font-size:1.05rem;font-weight:800;">'+esc(b.full)+'</div>'
+      +'<div style="color:#f59e0b;font-size:0.78rem;font-weight:700;">'+esc(b.title)+' · DRE '+esc(b.license)+'</div>'
+      +'<div style="margin-top:4px;">'+esc(br.name)+' · DRE '+esc(br.dre)+'</div>'
+      +'<div style="color:#94a3b8;font-size:0.76rem;">'+esc(br.address||br.city||"")+'</div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">'
+      +'<a class="btn" href="'+esc(d.zillowUrl)+'" target="_blank" rel="noopener" style="background:#0ea5e9;color:#fff;text-decoration:none;font-size:0.8rem;">🏠 Find on Zillow</a>'
+      +'<a class="qa" href="'+esc(d.zillowNameUrl)+'" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text);">Zillow by full name ↗</a>'
+      +(d.searchUrl?'<a class="qa" href="'+esc(d.searchUrl)+'" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text);">Their website ↗</a>':"")
+      +'<a class="qa" href="'+esc(b.url||br.url)+'" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text);">DRE page ↗</a>'
+      +'<button type="button" class="qa" onclick="fbCopy()" style="color:var(--text);">📋 Copy name</button>'
+      +'</div></div>'
+      +'<div style="font-size:0.74rem;color:var(--muted);margin-top:8px;line-height:1.5;">On Zillow they may go by a short name (William → Will). '
+      +'Open the profile, then use <b>Agent Finder</b> to send them to Client Act. The DRE name is their legal name.</div>';
+  }catch(e){
+    console.error("find broker failed:",e);
+    out.innerHTML='<span style="color:#ef4444;">The lookup could not be reached. Check the connection and try again.</span>';
+  }finally{ btn.disabled=false; }
+}
+function fbCopy(){
+  if(!fbFound) return;
+  const t=fbFound.broker.full+" — "+fbFound.brokerage.name;
+  navigator.clipboard.writeText(t).then(function(){toast("📋 Copied: "+t);},function(){window.prompt("Copy:",t);});
+}
+window.openFindBroker=openFindBroker; window.closeFindBroker=closeFindBroker; window.fbSearch=fbSearch; window.fbCopy=fbCopy;
 
 async function saveModal(){
   if(!modalLead) return;
