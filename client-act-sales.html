@@ -1952,13 +1952,16 @@ async function fbSearch(dreId){
       +'<div style="color:#94a3b8;font-size:0.76rem;">'+esc(br.address||br.city||"")+'</div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">'
       +'<a class="btn" href="'+esc(d.zillowUrl)+'" target="_blank" rel="noopener" style="background:#0ea5e9;color:#fff;text-decoration:none;font-size:0.8rem;">🏠 Find on Zillow</a>'
-      +'<a class="qa" href="'+esc(d.zillowNameUrl)+'" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text);">Zillow by full name ↗</a>'
+      +'<button type="button" class="btn" id="fbAddBtn" onclick="fbAdd()" style="background:#10b981;color:#fff;font-size:0.8rem;">➕ Add to Client Act</button>'
+      +'<a class="qa" href="'+esc(d.zillowNameUrl)+'" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text);">Google them ↗</a>'
       +(d.searchUrl?'<a class="qa" href="'+esc(d.searchUrl)+'" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text);">Their website ↗</a>':"")
       +'<a class="qa" href="'+esc(b.url||br.url)+'" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text);">DRE page ↗</a>'
       +'<button type="button" class="qa" onclick="fbCopy()" style="color:var(--text);">📋 Copy name</button>'
       +'</div></div>'
-      +'<div style="font-size:0.74rem;color:var(--muted);margin-top:8px;line-height:1.5;">On Zillow they may go by a short name (William → Will). '
-      +'Open the profile, then use <b>Agent Finder</b> to send them to Client Act. The DRE name is their legal name.</div>';
+      +'<div style="font-size:0.74rem;color:var(--muted);margin-top:8px;line-height:1.5;">'
+      +'<b>Find on Zillow</b> searches Zillow\'s agents in '+esc(br.city||"their city")+' by last name (on Zillow they may go by a short name: William → Will). '
+      +'If they are there, open the profile and send them with <b>Agent Finder</b> as usual.<br>'
+      +'<b>Not on Zillow?</b> Many brokers in charge are not. Press <b>Add to Client Act</b> to add them straight to the Agents tab, then add the office phone from their website.</div>';
   }catch(e){
     console.error("find broker failed:",e);
     out.innerHTML='<span style="color:#ef4444;">The lookup could not be reached. Check the connection and try again.</span>';
@@ -1969,6 +1972,59 @@ function fbCopy(){
   const t=fbFound.broker.full+" — "+fbFound.brokerage.name;
   navigator.clipboard.writeText(t).then(function(){toast("📋 Copied: "+t);},function(){window.prompt("Copy:",t);});
 }
+// 12-07d: add the broker straight to the Agents tab - same AGT- numbering and
+// fingerprint as Agent Finder ("DRE"+licence), so the two never double up.
+function fbFingerprint(src){
+  let h=2166136261;
+  for(let i=0;i<src.length;i++){ h^=src.charCodeAt(i); h=Math.imul(h,16777619); }
+  h=h>>>0; let out="";
+  for(let k=0;k<5;k++){ out+=String.fromCharCode(65+(h%26)); h=Math.floor(h/26); }
+  return out;
+}
+async function fbAdd(){
+  const d=fbFound; if(!d) return;
+  const btn=document.getElementById("fbAddBtn"); btn.disabled=true; btn.textContent="Adding…";
+  try{
+    const fp=fbFingerprint("DRE"+d.broker.license);
+    const res=await fetch(`${SB_URL}/rest/v1/leads?select=lead_id&lead_id=like.AGT-*&limit=10000`,
+      {headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_KEY}`}});
+    if(!res.ok) throw new Error("Client Act did not answer ("+res.status+")");
+    const rows=await res.json();
+    let top=9100, dup="";
+    rows.forEach(function(r){
+      const m=/^AGT-(\d+)-([A-Z]+)$/.exec(r.lead_id||""); if(!m) return;
+      if(m[2]===fp) dup=r.lead_id;
+      top=Math.max(top,parseInt(m[1],10));
+    });
+    if(dup){ toast("Already in Client Act ("+dup.split("-").slice(0,2).join("-")+")"); btn.textContent="✓ Already in Client Act"; return; }
+    const full=d.broker.full, br=d.brokerage;
+    const row={
+      lead_id:"AGT-"+(top+1)+"-"+fp,
+      company_name:full, contact_name:full,
+      phone:null, email:null,
+      website:d.site?"https://"+d.site:null,
+      city:br.city||null,
+      industry:"Real Estate", status:"🏡 Agent prospect", sales_status:"🆕 New",
+      reviews:0,
+      notes:["🏢 Broker in charge · found with Find a Broker",
+             "Brokerage: "+br.name+(br.address?" (office: "+br.address+")":""),
+             "Broker of record: "+d.broker.dre+" · "+d.broker.title+" · DRE "+d.broker.license+" · "+br.name+" DRE "+br.dre,
+             "DRE license "+d.broker.license].join("\n")
+    };
+    if(CALLER_ID) row.assigned_to=CALLER_ID;
+    let ins=await sb("POST","leads",[row]);
+    if(ins && ins.ok===false && ins.status===400 && row.assigned_to){ delete row.assigned_to; ins=await sb("POST","leads",[row]); }
+    if(ins && ins.ok===false) throw new Error("Client Act refused it ("+ins.status+")");
+    btn.textContent="✓ Added";
+    toast("➕ "+full+" added to Agents. Add the office phone from their website.");
+    try{ await refreshAll(); }catch(e){}
+  }catch(e){
+    console.error("add broker failed:",e);
+    btn.disabled=false; btn.textContent="➕ Add to Client Act";
+    toast("Could not add: "+(e.message||e));
+  }
+}
+window.fbAdd=fbAdd;
 window.openFindBroker=openFindBroker; window.closeFindBroker=closeFindBroker; window.fbSearch=fbSearch; window.fbCopy=fbCopy;
 
 async function saveModal(){
