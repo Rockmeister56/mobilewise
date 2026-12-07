@@ -1003,6 +1003,7 @@ function renderQueueItem(l,today){
     <div class="qi-actions">
       ${agt?`<button class="qa" onclick="openDirectorModal(${l.id})" style="color:#0ea5e9;border-color:rgba(14,165,233,0.45);background:rgba(14,165,233,0.1);font-weight:700;">\uD83C\uDFE1 Send Director page</button>`:""}
       ${agt?`<button class="qa" onclick="openDirectorModal(${l.id},'broker')" style="color:#f59e0b;border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.1);font-weight:700;">🏢 Send Broker video</button>`:""}
+      ${agt?`<button class="qa" onclick="openProposalFor(${l.id})" title="Open the broker proposal creator with this prospect filled in" style="color:#10b981;border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.1);font-weight:700;">📄 Create proposal</button>`:""}
       ${agt?`<button class="qa" onclick="openQualModal(${l.id})" style="color:#f59e0b;border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.1);font-weight:700;">\uD83D\uDCDD Send qualification form</button>`:""}
       <button class="qa qa-call" onclick="logCall(${l.id},'spoke')">\u2705 Spoke With</button>
       <button class="qa qa-call" onclick="logCall(${l.id},'noanswer')">\uD83D\uDCDE No Answer</button>
@@ -1924,6 +1925,34 @@ window.pickEditMatch=pickEditMatch;
 
 // ── 12-07c: FIND A BROKER window (Agents tab) ──
 let fbFound=null;
+// ── CREATE PROPOSAL (12-07h) ────────────────────────────────────────────
+// Opens the LocalHome broker proposal creator with this prospect's name,
+// title, brokerage, website and email filled in. The details ride after the
+// # so they stay in the browser and are never sent to a server.
+const PROPOSAL_CREATOR="https://localhomenetwork.netlify.app/broker-proposal-creator.html";
+function proposalFields(l){
+  const notes=l.notes||"";
+  const line=k=>((new RegExp("^"+k+":\\s*(.*)$","m").exec(notes)||[])[1]||"").trim();
+  const nm=editSplitName(l.contact_name||l.company_name||"");
+  const rec=line("Broker of record").split(" · ");
+  let title=(rec[1]||"").trim();
+  if(/designated/i.test(title)) title="Designated Officer";
+  else if(title) title=title.toLowerCase().replace(/(^|\s)\w/g,c=>c.toUpperCase());
+  let company=line("Brokerage").replace(/\s*\(office:.*\)\s*$/,"").replace(/^—$/,"").trim();
+  if(!company && rec[3]) company=rec[3].replace(/\s+DRE\s+\d+\s*$/,"").trim();
+  const host=u=>String(u||"").trim().replace(/^https?:\/\//i,"").replace(/^www\./i,"").replace(/\/.*$/,"").toLowerCase();
+  let domain=host(line("Brokerage website"));
+  if(!domain && l.website && !/zillow\.com|realtor\.com|homes\.com|redfin\.com/i.test(l.website)) domain=host(l.website);
+  return {first:nm.first, last:nm.last, title, company, domain, email:(l.email||"").trim()};
+}
+function openProposalFor(id){
+  const l=findLead(id); if(!l) return;
+  const f=proposalFields(l), p=new URLSearchParams({from:"clientact"});
+  Object.keys(f).forEach(k=>{ if(f[k]) p.set(k,f[k]); });
+  window.open(PROPOSAL_CREATOR+"#"+p.toString(),"_blank","noopener");
+}
+window.openProposalFor=openProposalFor;
+
 function openFindBroker(){
   document.getElementById("fbOut").innerHTML="";
   document.getElementById("fbModal").classList.add("open");
