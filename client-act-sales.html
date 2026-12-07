@@ -1757,7 +1757,16 @@ function openEditModal(id){
     <input type="email" id="m-e-email" value="${esc(l.email||"")}">
     <label>${agt?"Zillow Profile Link":"Website"}</label>
     <input type="url" id="m-e-web" value="${esc(l.website||"")}" placeholder="https://">
+    <div style="margin-top:12px;padding:10px 12px;border:1px solid rgba(245,158,11,0.45);border-radius:10px;background:rgba(245,158,11,0.07);">
+      <label style="margin-top:0;">🔎 Find the broker</label>
+      <div style="display:flex;gap:6px;">
+        <input type="text" id="m-e-find" value="${esc(/zillow\.com/i.test(l.website||"")?"":(l.website||""))}" placeholder="Brokerage website or DRE #" style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();findBroker();}">
+        <button type="button" class="qa" onclick="findBroker()" style="white-space:nowrap;color:#f59e0b;border-color:rgba(245,158,11,0.45);font-weight:700;">Find</button>
+      </div>
+      <div id="m-e-found" style="font-size:0.78rem;line-height:1.55;margin-top:6px;"></div>
+    </div>
     <div id="m-e-msg" style="font-size:0.75rem;color:#ef4444;min-height:1em;margin-top:4px;"></div>`;
+  brokerFound=null;
   document.getElementById("actionModal").classList.add("open");
   setTimeout(()=>{const f=document.getElementById(agt?"m-e-first":"m-e-company"); if(f) f.focus();},50);
 }
@@ -1790,6 +1799,14 @@ async function saveEditModal(){
     if(!co){ msg.textContent="The business name cannot be empty."; return; }
     patch.company_name=co;
   }
+  // 12-07b: the broker found with "Find the broker" goes into the notes,
+  // replacing any earlier line, so the DRE numbers travel with the lead.
+  if(brokerFound && brokerFound.used){
+    const b=brokerFound, line="Broker of record: "+b.broker.dre+" · "+b.broker.title+" · DRE "+b.broker.license
+      +" · "+b.brokerage.name+" DRE "+b.brokerage.dre;
+    const base=(patch.notes!==undefined?patch.notes:(l.notes||""));
+    patch.notes=/^Broker of record:.*$/m.test(base)?base.replace(/^Broker of record:.*$/m,line):(base?base+"\n":"")+line;
+  }
   try{
     const res=await sb("PATCH","leads",patch,`?id=eq.${l.id}`);
     if(res && res.ok===false) throw new Error("status "+res.status);
@@ -1805,6 +1822,58 @@ async function saveEditModal(){
   }
 }
 window.openEditModal=openEditModal;
+
+// ── 12-07b: FIND THE BROKER ─────────────────────────────────────────
+// A brokerage website rarely names its broker. Its footer carries the DRE
+// number, and the DRE's public page names the Designated Officer. The
+// LocalHome site function reads both (a browser cannot read the DRE site).
+const BROKER_LOOKUP="https://localhomenetwork.netlify.app/.netlify/functions/broker-lookup";
+let brokerFound=null;
+async function findBroker(){
+  const box=document.getElementById("m-e-found");
+  const q=(document.getElementById("m-e-find").value||"").trim();
+  if(!q){ box.innerHTML='<span style="color:#ef4444;">Type the brokerage website, or its DRE number.</span>'; return; }
+  const digits=q.replace(/\D/g,"");
+  const isDre=/^[\d\s#-]+$/.test(q.replace(/^(cal\s*)?dre\s*/i,"")) && digits.length>=7 && digits.length<=8;
+  box.innerHTML='<span style="color:#94a3b8;">Looking it up… (reading the website and the DRE page)</span>';
+  try{
+    const r=await fetch(BROKER_LOOKUP+(isDre?"?dre="+digits:"?site="+encodeURIComponent(q)));
+    const d=await r.json();
+    if(!d.ok){
+      box.innerHTML='<span style="color:#ef4444;">'+esc(d.error||"Nothing found.")+'</span>'
+        +(d.found&&d.found.length?'<br><span style="color:#94a3b8;">DRE numbers on the site: '+esc(d.found.join(", "))+'</span>':"");
+      brokerFound=null; return;
+    }
+    brokerFound=d;
+    box.innerHTML='<div style="margin-bottom:6px;"><b style="font-size:0.9rem;">'+esc(d.broker.full)+'</b>'
+      +' <span style="color:#f59e0b;">'+esc(d.broker.title)+'</span> · DRE '+esc(d.broker.license)+'<br>'
+      +esc(d.brokerage.name)+' · DRE '+esc(d.brokerage.dre)+(d.brokerage.city?' · '+esc(d.brokerage.city):"")+'</div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;">'
+      +'<button type="button" class="qa" onclick="useBroker()" style="color:#10b981;border-color:rgba(16,185,129,0.45);font-weight:700;">✓ Use this</button>'
+      +(d.searchUrl?'<a class="qa" href="'+esc(d.searchUrl)+'" target="_blank" rel="noopener" style="text-decoration:none;">Search their site ↗</a>':"")
+      +'<a class="qa" href="'+esc(d.broker.url||d.brokerage.url)+'" target="_blank" rel="noopener" style="text-decoration:none;">DRE page ↗</a>'
+      +'</div>';
+  }catch(e){
+    console.error("broker lookup failed:",e);
+    box.innerHTML='<span style="color:#ef4444;">The lookup could not be reached. Check the connection and try again.</span>';
+    brokerFound=null;
+  }
+}
+function useBroker(){
+  const d=brokerFound; if(!d) return;
+  const set=(id,v)=>{const e=document.getElementById(id); if(e && v) e.value=v;};
+  set("m-e-first",d.broker.first);
+  set("m-e-last",d.broker.last);
+  set("m-e-broker",d.brokerage.name);           // agent cards
+  set("m-e-company",d.brokerage.name);          // business cards
+  set("m-e-city",d.brokerage.city);
+  const web=document.getElementById("m-e-web");
+  if(web && d.site && (!web.value || /zillow\.com/i.test(web.value))) web.value="https://"+d.site;
+  d.used=true;
+  document.getElementById("m-e-found").insertAdjacentHTML("beforeend",
+    '<div style="color:#10b981;margin-top:6px;">Filled in. Press Save to keep it; the DRE numbers go into the notes. Search their site for the email and phone.</div>');
+}
+window.findBroker=findBroker; window.useBroker=useBroker;
 
 async function saveModal(){
   if(!modalLead) return;
