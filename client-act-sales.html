@@ -1952,6 +1952,7 @@ async function fbSearch(dreId){
       +'<div style="color:#94a3b8;font-size:0.76rem;">'+esc(br.address||br.city||"")+'</div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">'
       +'<a class="btn" href="'+esc(d.zillowUrl)+'" target="_blank" rel="noopener" style="background:#0ea5e9;color:#fff;text-decoration:none;font-size:0.8rem;">🏠 Find on Zillow</a>'
+      +(d.realtorUrl?'<a class="btn" href="'+esc(d.realtorUrl)+'" target="_blank" rel="noopener" style="background:#d92228;color:#fff;text-decoration:none;font-size:0.8rem;">🏡 Find on Realtor.com</a>':"")
       +'<button type="button" class="btn" id="fbAddBtn" onclick="fbAdd()" style="background:#10b981;color:#fff;font-size:0.8rem;">➕ Add to Client Act</button>'
       +'<a class="qa" href="'+esc(d.zillowNameUrl)+'" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text);">Google them ↗</a>'
       +(d.searchUrl?'<a class="qa" href="'+esc(d.searchUrl)+'" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text);">Their website ↗</a>':"")
@@ -1960,7 +1961,7 @@ async function fbSearch(dreId){
       +'</div></div>'
       +'<div style="font-size:0.74rem;color:var(--muted);margin-top:8px;line-height:1.5;">'
       +'<b>Find on Zillow</b> searches Zillow\'s agents in '+esc(br.city||"their city")+' by last name (on Zillow they may go by a short name: William → Will). '
-      +'If they are there, open the profile and send them with <b>Agent Finder</b> as usual.<br>'
+      +'If they are there, open the profile and send them with <b>Agent Finder</b> as usual. Not on Zillow? Try <b>Find on Realtor.com</b>.<br>'
       +'<b>Not on Zillow?</b> Many brokers in charge are not. Press <b>Add to Client Act</b> to add them straight to the Agents tab, then add the office phone from their website.</div>';
   }catch(e){
     console.error("find broker failed:",e);
