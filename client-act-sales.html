@@ -1978,7 +1978,7 @@ async function fbSearch(dreId){
   try{
     const d=await (await fetch(brokerQuery(q,city))).json();
     if(d.choose && d.matches){
-      out.innerHTML='<span style="color:#f59e0b;">'+esc(d.error)+' Adding the city narrows it.</span>'+matchList(d.matches,"fbSearch");
+      out.innerHTML='<span style="color:#f59e0b;">'+esc(d.error)+(d.cityDropped?'':' Adding the city narrows it.')+'</span>'+matchList(d.matches,"fbSearch");
       return;
     }
     if(!d.ok){ out.innerHTML='<span style="color:#ef4444;">'+esc(d.error||"Nothing found.")+'</span>'; return; }
