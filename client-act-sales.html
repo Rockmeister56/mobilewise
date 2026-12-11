@@ -1003,7 +1003,7 @@ function renderQueueItem(l,today){
     <div class="qi-actions">
       ${agt?`<button class="qa" onclick="openDirectorModal(${l.id})" style="color:#0ea5e9;border-color:rgba(14,165,233,0.45);background:rgba(14,165,233,0.1);font-weight:700;">\uD83C\uDFE1 Send Director page</button>`:""}
       ${agt?`<button class="qa" onclick="openDirectorModal(${l.id},'broker')" style="color:#f59e0b;border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.1);font-weight:700;">🏢 Send Broker video</button>`:""}
-      ${agt?`<button class="qa" onclick="openProposalFor(${l.id})" title="Open the broker proposal creator with this prospect filled in" style="color:#10b981;border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.1);font-weight:700;">📄 Create proposal</button>`:""}
+      ${agt?`<button class="qa" onclick="openProposalFor(${l.id})" title="Open the broker proposal creator with this prospect filled in" style="color:#10b981;border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.1);font-weight:700;">📄 Create proposal</button><button class="qa" onclick="openPreProposalFor(${l.id})" title="Open the printed leave-behind (pre-proposal) with this prospect filled in" style="color:#c9a227;border-color:rgba(201,162,39,0.5);background:rgba(201,162,39,0.1);font-weight:700;">🖨 Pre-proposal</button>`:""}
       ${agt?`<button class="qa" onclick="openQualModal(${l.id})" style="color:#f59e0b;border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.1);font-weight:700;">\uD83D\uDCDD Send qualification form</button>`:""}
       <button class="qa qa-call" onclick="logCall(${l.id},'spoke')">\u2705 Spoke With</button>
       <button class="qa qa-call" onclick="logCall(${l.id},'noanswer')">\uD83D\uDCDE No Answer</button>
@@ -1952,6 +1952,15 @@ function openProposalFor(id){
   window.open(PROPOSAL_CREATOR+"#"+p.toString(),"_blank","noopener");
 }
 window.openProposalFor=openProposalFor;
+// 12-11f: the printed leave-behind (Stage 1) takes the same details.
+const PRE_PROPOSAL_CREATOR="https://localhomenetwork.netlify.app/broker-pre-proposal.html";
+function openPreProposalFor(id){
+  const l=findLead(id); if(!l) return;
+  const f=proposalFields(l), p=new URLSearchParams({from:"clientact"});
+  Object.keys(f).forEach(k=>{ if(f[k] && k!=="email") p.set(k,f[k]); });
+  window.open(PRE_PROPOSAL_CREATOR+"#"+p.toString(),"_blank","noopener");
+}
+window.openPreProposalFor=openPreProposalFor;
 
 function openFindBroker(){
   document.getElementById("fbOut").innerHTML="";
