@@ -1910,7 +1910,7 @@ window.findBroker=findBroker; window.useBroker=useBroker;
 function brokerQuery(q,city){
   const t=String(q||"").trim(), digits=t.replace(/\D/g,"");
   if(/^[\d\s#-]+$/.test(t.replace(/^(cal\s*)?(dre|bre|lic(ense)?)\W*/i,"")) && digits.length>=7 && digits.length<=8)
-    return BROKER_LOOKUP+"?dre="+digits;
+    return BROKER_LOOKUP+"?dre="+digits+(city?"&city="+encodeURIComponent(city):"");   // 12-11i: city picks the branch
   if(/^(https?:\/\/)?[^\s]+\.[a-z]{2,}(\/\S*)?$/i.test(t)) return BROKER_LOOKUP+"?site="+encodeURIComponent(t);
   return BROKER_LOOKUP+"?name="+encodeURIComponent(t)+(city?"&city="+encodeURIComponent(city):"");
 }
@@ -1971,7 +1971,7 @@ function closeFindBroker(){ document.getElementById("fbModal").classList.remove(
 async function fbSearch(dreId){
   const out=document.getElementById("fbOut"), btn=document.getElementById("fbBtn");
   const q=dreId||(document.getElementById("fbQ").value||"").trim();
-  const city=dreId?"":(document.getElementById("fbCity").value||"").trim();
+  const city=(document.getElementById("fbCity").value||"").trim();   // 12-11i: kept when a listed licence is picked, to find that city's branch
   if(!q){ out.innerHTML='<span style="color:#ef4444;">Type the brokerage name first.</span>'; return; }
   btn.disabled=true; fbFound=null;
   out.innerHTML='<span style="color:#94a3b8;">Looking it up on the California DRE…</span>';
@@ -1989,6 +1989,9 @@ async function fbSearch(dreId){
       +'<div style="color:#f59e0b;font-size:0.78rem;font-weight:700;">'+esc(b.title)+' · DRE '+esc(b.license)+'</div>'
       +'<div style="margin-top:4px;">'+esc(br.name)+' · DRE '+esc(br.dre)+'</div>'
       +'<div style="color:#94a3b8;font-size:0.76rem;">'+esc(br.address||br.city||"")+'</div>'
+      // 12-11i: a big brokerage's branch -> its manager above, the company-wide broker here.
+      +(d.designatedOfficer?'<div style="color:#94a3b8;font-size:0.76rem;margin-top:3px;">Company-wide broker: '+esc(d.designatedOfficer.full)+' · Designated Officer · DRE '+esc(d.designatedOfficer.license)+(d.headOffice?' · '+esc(d.headOffice):"")+'</div>':"")
+      +(d.branchNote?'<div style="color:#f59e0b;font-size:0.76rem;margin-top:3px;">'+esc(d.branchNote)+'</div>':"")
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">'
       +'<a class="btn" href="'+esc(d.zillowUrl)+'" target="_blank" rel="noopener" style="background:#0ea5e9;color:#fff;text-decoration:none;font-size:0.8rem;">🏠 Find on Zillow</a>'
       +(d.realtorUrl?'<a class="btn" href="'+esc(d.realtorUrl)+'" target="_blank" rel="noopener" style="background:#d92228;color:#fff;text-decoration:none;font-size:0.8rem;">🏡 Find on Realtor.com</a>':"")
