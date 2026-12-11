@@ -263,6 +263,7 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
   <div class="tab active" onclick="showTab('queue')" id="tab-queue">📋 Queue <span class="tab-badge" id="badge-queue">—</span></div>
   <div class="tab" onclick="showTab('b2b')" id="tab-b2b">🤝 B2B Sales <span class="tab-badge" id="badge-b2b" style="background:var(--purple);">—</span></div>
   <div class="tab" onclick="showTab('agents')" id="tab-agents">🏡 Agents <span class="tab-badge" id="badge-agents" style="background:#0ea5e9;">—</span></div>
+  <div class="tab" onclick="showTab('brokers')" id="tab-brokers">🏢 Brokers <span class="tab-badge" id="badge-brokers" style="background:#f59e0b;color:#111;">—</span></div>
   <div class="tab" onclick="showTab('pipeline')" id="tab-pipeline">🔥 Pipeline</div>
   <div class="tab" onclick="showTab('all')" id="tab-all">📊 All Leads</div>
   <div class="tab" onclick="showTab('parked')" id="tab-parked">📂 Parked <span class="tab-badge" id="badge-parked" style="background:#64748b;">—</span></div>
@@ -384,8 +385,8 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
   <div class="section-hdr">
     <div class="section-title">🏡 Agents — Territory Director recruiting</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-      <!-- 12-07c: Find a Broker - brokerage name -> broker of record -> Zillow. -->
-      <button class="btn" onclick="openFindBroker()" style="background:#f59e0b;color:#111;font-weight:800;font-size:0.78rem;">🔎 Find a Broker</button>
+      <!-- 12-11n: search every agent, in every batch. -->
+      <input id="agtSearch" type="search" oninput="renderAgents()" placeholder="🔍 Search agents (name, phone, city…)" title="Searches every agent in every batch" style="background:var(--surface2);border:1px solid rgba(14,165,233,0.45);border-radius:20px;color:var(--text);font-size:0.78rem;padding:6px 14px;outline:none;font-family:inherit;min-width:230px;">
       <!-- 12-01: batches. "Current batch" = agents not exported yet. -->
       <select id="agtBatch" onchange="renderAgents()" title="Which batch of agents to show" style="background:var(--surface2);border:1px solid rgba(168,85,247,0.45);border-radius:20px;color:var(--text);font-size:0.75rem;padding:6px 12px;outline:none;font-family:inherit;">
         <option value="__current">📥 Current batch</option>
@@ -420,6 +421,20 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
     </div>
   </div>
   <div id="agentList"><div style="text-align:center;padding:40px;color:var(--muted);font-size:0.85rem;">Agents you send from the Agent Finder appear here. Click <strong style="color:var(--accent);">Refresh</strong> to load the latest.</div></div>
+</div>
+
+<!-- 12-11n: BROKERS - brokers in charge (Designated Officers, branch managers)
+     found with Find a Broker. Same AGT- leads and cards as Agents, but kept
+     out of the Agents tab so agents and brokers are never mixed. -->
+<div class="panel" id="panel-brokers">
+  <div class="section-hdr">
+    <div class="section-title">🏢 Brokers — brokerages and their brokers in charge</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <button class="btn" onclick="openFindBroker()" style="background:#f59e0b;color:#111;font-weight:800;font-size:0.78rem;">🔎 Find a Broker</button>
+      <input id="brkSearch" type="search" oninput="renderBrokers()" placeholder="🔍 Search brokers" style="background:var(--surface2);border:1px solid rgba(245,158,11,0.5);border-radius:20px;color:var(--text);font-size:0.78rem;padding:6px 14px;outline:none;font-family:inherit;min-width:200px;">
+    </div>
+  </div>
+  <div id="brokerList"><div style="text-align:center;padding:40px;color:var(--muted);font-size:0.85rem;">Brokers you save with <strong style="color:#f59e0b;">Find a Broker</strong> appear here. Click <strong style="color:var(--accent);">Refresh</strong> to load the latest.</div></div>
 </div>
 
 <div class="panel" id="panel-pipeline">
@@ -4320,5 +4335,92 @@ window.openROIForLead = openROIForLead;
 })();
 </script>
 <!-- ═══ END CLIENT ACT — TRAINING VIDEO v1 ═══ -->
+<script>
+// ── 12-11n: BROKERS TAB + SEARCH ─────────────────────────────────────────
+// A broker is an AGT- lead saved by Find a Broker (its notes carry
+// "Broker in charge" / "Broker of record"). Brokers show on the Brokers tab
+// only; the Agents tab shows agents only. Both tabs have a search box that
+// looks through every batch.
+(function () {
+  function isBroker(l) {
+    return isAgent(l) && /Broker in charge|Broker of record:/i.test(l.notes || '');
+  }
+  window.isBroker = isBroker;
+  function words(id) {
+    var e = document.getElementById(id);
+    return String(e ? e.value : '').toLowerCase().split(/\s+/).filter(Boolean);
+  }
+  function matches(l, w) {
+    if (!w.length) return true;
+    var hay = [l.lead_id, l.contact_name, l.company_name, l.city, l.phone, l.email, l.website, l.notes]
+      .join(' ').toLowerCase();
+    var digits = hay.replace(/\D/g, '');
+    return w.every(function (x) {
+      var d = x.replace(/\D/g, '');
+      return hay.indexOf(x) !== -1 || (d.length >= 4 && digits.indexOf(d) !== -1);
+    });
+  }
+
+  var prevRender = window.renderAgents;
+  window.renderAgents = function () {
+    var saved = agentLeads;
+    var base = saved.filter(function (l) { return !isBroker(l); });
+    var w = words('agtSearch');
+    try {
+      agentLeads = base;
+      prevRender();                                   // list + badge, agents only
+      if (w.length) {
+        var badge = document.getElementById('badge-agents');
+        var keep = badge ? badge.textContent : '';
+        // Search looks through every batch and status.
+        var bt = document.getElementById('agtBatch'), st = document.getElementById('agtStatus'),
+            gr = document.getElementById('agtGroup');
+        var b0 = bt && bt.value, s0 = st && st.value, g0 = gr && gr.value;
+        if (bt) bt.value = '__all'; if (st) st.value = ''; if (gr) gr.value = '';
+        agentLeads = base.filter(function (l) { return matches(l, w); });
+        try { prevRender(); } finally {
+          if (bt) bt.value = b0; if (st) st.value = s0; if (gr) gr.value = g0;
+        }
+        if (badge) badge.textContent = keep;
+        var el = document.getElementById('agentList');
+        if (el && !agentLeads.length) el.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-size:0.85rem;">'
+          + 'No agent matches &ldquo;' + esc(words('agtSearch').join(' ')) + '&rdquo;. Brokers are on the 🏢 Brokers tab.</div>';
+      }
+    } finally { agentLeads = saved; }
+    try { window.renderBrokers(); } catch (e) {}
+  };
+
+  window.renderBrokers = function () {
+    var el = document.getElementById('brokerList');
+    var today = new Date().toISOString().slice(0, 10);
+    var all = agentLeads.filter(function (l) {
+      return isBroker(l) && !AGENT_DEAD.includes(l.sales_status || '🆕 New');
+    });
+    var badge = document.getElementById('badge-brokers');
+    if (badge) badge.textContent = all.filter(function (l) {
+      return (l.follow_up_date && l.follow_up_date <= today) || (l.sales_status || '🆕 New') === '🆕 New';
+    }).length;
+    if (!el) return;
+    var w = words('brkSearch');
+    var list = all.filter(function (l) { return matches(l, w); })
+      .sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
+    if (!list.length) {
+      el.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-size:0.85rem;">'
+        + (all.length ? 'No broker matches that search.'
+                      : 'No brokers yet. Use <strong style="color:#f59e0b;">🔎 Find a Broker</strong> to look one up and save them.')
+        + '</div>';
+      return;
+    }
+    el.innerHTML = list.map(function (l) { return renderQueueItem(l, today); }).join('');
+  };
+
+  var prevShow = window.showTab;
+  window.showTab = function (n) {
+    prevShow(n);
+    if (n === 'brokers') window.renderBrokers();
+  };
+  console.log('[Client Act 12-11n] Brokers tab + agent search loaded');
+})();
+</script>
 </body>
 </html>
