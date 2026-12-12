@@ -906,6 +906,23 @@
     </div>
 </div>
 
+<!-- 12-11o: Phone slide-up panel -->
+<div style="background: rgba(0,0,0,0.2); border-radius: 16px; padding: 20px; margin-bottom: 20px;">
+    <h4 style="color: #f8c400; margin-bottom: 6px;">📱 Smartphone Slide-Up Panel</h4>
+    <p style="color: rgba(255,255,255,0.7); font-size: 0.85rem; margin: 0 0 15px;">On smartphones the launch screen slides up from the bottom (Tess in a circle, the ticker and the two buttons) so the website stays visible. Tablets and computers keep the full launch screen. Pick colors to match the client's website.</p>
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:15px;color:white;"><input type="checkbox" id="mobileSheetEnabled" checked> Use the slide-up panel on smartphones</label>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+        <div class="field">
+            <label>Panel Top Color</label>
+            <input type="color" id="mobileSheetTop" value="#1e4a8a">
+        </div>
+        <div class="field">
+            <label>Panel Bottom Color</label>
+            <input type="color" id="mobileSheetBottom" value="#0a1a2f">
+        </div>
+    </div>
+</div>
+
 <!-- Ticker Tape Keywords for SPLASH SCREEN - EDITABLE FIELD -->
 <div style="background: rgba(0,0,0,0.2); border-radius: 16px; padding: 20px; margin-bottom: 20px;">
     <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
@@ -2067,6 +2084,11 @@ let configManager = {
                     tickerKeywords: document.getElementById('splashTickerKeywords')?.value || '',
                     gradientCenter: document.getElementById('splashGradientCenter')?.value || '#1e4a8a',
                     gradientOuter: document.getElementById('splashGradientOuter')?.value || '#0a1a2f',
+                    mobileSheet: {
+                        enabled: document.getElementById('mobileSheetEnabled') ? document.getElementById('mobileSheetEnabled').checked : true,
+                        gradientTop: document.getElementById('mobileSheetTop')?.value || '#1e4a8a',
+                        gradientBottom: document.getElementById('mobileSheetBottom')?.value || '#0a1a2f'
+                    },
                     primaryButton: {
                         text: document.getElementById('splashPrimaryText')?.value || 'Get AI help with Tess',
                         gradientTop: document.getElementById('splashPrimaryTop')?.value || '#f8c400',
@@ -2317,6 +2339,11 @@ populateClientSelect() {
     document.getElementById('splashTickerKeywords').value = splash.tickerKeywords || '';
     document.getElementById('splashGradientCenter').value = splash.gradientCenter || '#1e4a8a';
     document.getElementById('splashGradientOuter').value = splash.gradientOuter || '#0a1a2f';
+    // 12-11o: phone panel (clients saved before this default to the splash colors)
+    var msc = splash.mobileSheet || {};
+    if (document.getElementById('mobileSheetEnabled')) document.getElementById('mobileSheetEnabled').checked = msc.enabled !== false;
+    if (document.getElementById('mobileSheetTop')) document.getElementById('mobileSheetTop').value = msc.gradientTop || splash.gradientCenter || '#1e4a8a';
+    if (document.getElementById('mobileSheetBottom')) document.getElementById('mobileSheetBottom').value = msc.gradientBottom || splash.gradientOuter || '#0a1a2f';
 
     // ===== LOAD EMAIL CONFIG =====
 const emailConfig = client.modules?.emailConfig || {};
@@ -5541,6 +5568,11 @@ code += '\n';
         code += '    window.forcePreQualification = forcePreQualification;\n';
         code += '\n';
 
+        // ===== 12-11o: PHONE SLIDE-UP PANEL (functions defined at the end of this page) =====
+        code += '    // ===== PHONE SLIDE-UP PANEL (12-11o) =====\n';
+        code += '    ' + mwIsPhone.toString() + '\n';
+        code += '    ' + showPhoneSheet.toString() + '\n\n';
+
         // ===== SHOW SPLASH FUNCTION =====
         code += '    function showSplash() {\n';
         code += '        const config = window.BotemiaConfig.modules?.splashScreen;\n';
@@ -5550,6 +5582,8 @@ code += '\n';
         code += '            activateTess();\n';
         code += '            return;\n';
         code += '        }\n';
+        code += '        // 12-11o: smartphones get the slide-up panel instead of the full-screen card\n';
+        code += '        if (config.mobileSheet?.enabled !== false && mwIsPhone()) { showPhoneSheet(config); return; }\n';
         code += '\n';
         code += '        const overlay = document.createElement(\'div\');\n';
         code += '        overlay.className = \'splash-overlay\';\n';
@@ -6322,5 +6356,127 @@ function buildScriptCode(steps) {
     });
 }
     </script>
-  </body>
+  <script>
+// ===== 12-11o: PHONE SLIDE-UP PANEL =====
+// These two functions are copied into every exported bridge (see the
+// "PHONE SLIDE-UP PANEL" lines in exportBridgeOnly). On a smartphone the
+// launch screen is a panel that slides up from the bottom 1.5 s after the page
+// loads, so the website stays visible. Tablets and computers keep the
+// full launch card. Add ?mwphone=1 to a page address to see the panel on a computer.
+function mwIsPhone() {
+    try {
+        var q = location.search || '';
+        if (/[?&]mwphone=1/.test(q)) return true;
+        if (/[?&]mwphone=0/.test(q)) return false;
+        var ua = navigator.userAgent || '';
+        if (/iPad|Tablet|PlayBook|Silk|Kindle/i.test(ua)) return false;
+        if (/Android/i.test(ua) && !/Mobile/i.test(ua)) return false;      // Android tablet
+        if (/iPhone|iPod|Android.*Mobile|Windows Phone|IEMobile|BlackBerry|BB10|webOS|Opera Mini/i.test(ua)) return true;
+        if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
+    } catch (e) {}
+    return false;
+}
+function showPhoneSheet(config) {
+    var ms = config.mobileSheet || {};
+    var top = ms.gradientTop || config.gradientCenter || '#1e4a8a';
+    var bottom = ms.gradientBottom || config.gradientOuter || '#0a1a2f';
+    var pb = config.primaryButton || {}, sb = config.secondaryButton || {};
+    if (!document.getElementById('mw-sheet-css')) {
+        var st = document.createElement('style');
+        st.id = 'mw-sheet-css';
+        st.textContent = ''
+            + '#splashOverlay.mw-sheet{position:fixed;left:0;right:0;bottom:0;z-index:99999;border-radius:22px 22px 0 0;'
+            + 'padding:10px 0 calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.45);'
+            + 'transform:translateY(110%);transition:transform .45s cubic-bezier(.2,.9,.3,1);display:flex;flex-direction:column;'
+            + 'align-items:center;gap:12px;font-family:Arial,Helvetica,sans-serif;max-height:62vh;overflow:hidden;touch-action:pan-x;}'
+            + '#splashOverlay.mw-sheet.mw-open{transform:translateY(0);}'
+            + '.mw-sheet .mw-grip{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.45);}'
+            + '.mw-sheet .mw-x{position:absolute;top:8px;right:12px;width:32px;height:32px;border:0;border-radius:50%;'
+            + 'background:rgba(0,0,0,.35);color:#fff;font-size:20px;line-height:32px;padding:0;cursor:pointer;}'
+            + '.mw-sheet .mw-avatar{position:relative;width:112px;height:112px;border-radius:50%;overflow:hidden;flex:0 0 auto;'
+            + 'border:3px solid rgba(255,255,255,.85);box-shadow:0 6px 20px rgba(0,0,0,.45);background:#000;}'
+            + '.mw-sheet .mw-avatar video,.mw-sheet .mw-avatar img{position:absolute;inset:0;width:100%;height:100%;}'
+            + '.mw-sheet .ticker-container{width:100% !important;margin:0 !important;}'
+            + '.mw-sheet .mw-btns{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;padding:0 20px;box-sizing:border-box;}'
+            + '.mw-sheet .mw-btns button{width:100%;max-width:340px;border:0;border-radius:10px;cursor:pointer;font-family:inherit;}'
+            + '.mw-sheet .mw-primary{padding:14px 12px;font-size:16px;font-weight:700;box-shadow:0 4px 15px rgba(0,0,0,.45);}'
+            + '.mw-sheet .mw-secondary{padding:11px 12px;font-size:14px;font-weight:600;}';
+        document.head.appendChild(st);
+    }
+    var sheet = document.createElement('div');
+    sheet.id = 'splashOverlay';                       // activateTess / justBrowsing remove it by this id
+    sheet.className = 'mw-sheet';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-label', 'AI assistant');
+    sheet.style.background = 'linear-gradient(180deg,' + top + ' 0%,' + bottom + ' 100%)';
+    sheet.innerHTML = '<div class="mw-grip"></div>'
+        + '<button type="button" class="mw-x" aria-label="Close">&times;</button>'
+        + '<div class="mw-avatar"></div>'
+        + '<div class="mw-btns">'
+        + '<button type="button" class="mw-primary" id="activateTessBtn"></button>'
+        + '<button type="button" class="mw-secondary" id="justBrowsingBtn"></button>'
+        + '</div>';
+    var p = sheet.querySelector('.mw-primary'), s = sheet.querySelector('.mw-secondary');
+    p.textContent = pb.text || 'Get AI-Assistance with Tess';
+    p.style.background = 'linear-gradient(145deg,' + (pb.gradientTop || '#f8c400') + ',' + (pb.gradientBottom || '#d4a000') + ')';
+    p.style.color = pb.textColor || '#0a0f1e';
+    s.textContent = sb.text || 'Just Browsing';
+    s.style.background = 'linear-gradient(145deg,' + (sb.gradientTop || '#3a4050') + ',' + (sb.gradientBottom || '#2a2f3f') + ')';
+    s.style.color = sb.textColor || '#ffffff';
+
+    // Tess in the circle: the splash video, or the logo if there is no video.
+    var av = sheet.querySelector('.mw-avatar');
+    if (config.tessVideoUrl) {
+        var v = document.createElement('video');
+        v.src = config.tessVideoUrl; v.autoplay = true; v.muted = true; v.loop = true; v.playsInline = true;
+        v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+        v.style.objectFit = config.tessVideoFit || 'cover';
+        av.appendChild(v);
+    } else if (config.branding && config.branding.logo) {
+        var im = document.createElement('img'); im.src = config.branding.logo; im.alt = ''; im.style.objectFit = 'contain';
+        av.style.background = '#fff'; av.appendChild(im);
+    }
+
+    // Scrolling keywords: what Tess can help with.
+    var kws = String(config.tickerKeywords || '').split(',').map(function (k) { return k.trim(); }).filter(Boolean);
+    if (kws.length) {
+        var tc = document.createElement('div'); tc.className = 'ticker-container';
+        var tcon = document.createElement('div'); tcon.className = 'ticker-content';
+        kws.concat(kws).forEach(function (k) {
+            var sp = document.createElement('span'); sp.className = 'ticker-item'; sp.textContent = '\u2B50 ' + k; tcon.appendChild(sp);
+        });
+        tc.appendChild(tcon);
+        sheet.insertBefore(tc, sheet.querySelector('.mw-btns'));
+    }
+
+    var closing = false;
+    function browse() {                                // slide down, then the normal Just Browsing
+        if (closing) return; closing = true;
+        sheet.classList.remove('mw-open');
+        setTimeout(function () { justBrowsing(); }, 380);
+    }
+    p.addEventListener('click', function () { closing = true; activateTess(); });
+    s.addEventListener('click', browse);
+    sheet.querySelector('.mw-x').addEventListener('click', browse);
+    // Swipe down to close = Just Browsing.
+    var y0 = null;
+    sheet.addEventListener('touchstart', function (e) { y0 = e.touches[0].clientY; }, { passive: true });
+    sheet.addEventListener('touchmove', function (e) {
+        if (y0 === null) return;
+        var dy = e.touches[0].clientY - y0;
+        if (dy > 0) { sheet.style.transition = 'none'; sheet.style.transform = 'translateY(' + dy + 'px)'; }
+    }, { passive: true });
+    sheet.addEventListener('touchend', function (e) {
+        if (y0 === null) return;
+        var dy = (e.changedTouches[0] ? e.changedTouches[0].clientY : y0) - y0;
+        y0 = null; sheet.style.transition = ''; sheet.style.transform = '';
+        if (dy > 70) browse();
+    });
+
+    document.body.appendChild(sheet);
+    try { trackEvent('splash_view', { layout: 'phone_sheet' }); } catch (e) {}
+    setTimeout(function () { sheet.classList.add('mw-open'); }, 1500);
+}
+</script>
+</body>
 </html>
