@@ -5269,7 +5269,7 @@ code += '\n';
         code += '            const data = await response.json();\n';
         code += '            \n';
         code += '            if (data.room_url && data.token) {\n';
-        code += '                dailyCallObject = DailyIframe.createCallObject({ lang: "en-us" });\n';
+        code += '                dailyCallObject = DailyIframe.createCallObject({ lang: "en-us", videoSource: false, startVideoOff: true }); // 12-12q: no camera\n';
         code += '                window.dailyCallObject = dailyCallObject;\n';
         code += '                \n';
         code += '                // Create hidden container if not exists\n';
