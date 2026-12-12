@@ -1117,6 +1117,15 @@
                         <input type="color" id="persistentBgColor" value="#000000">
                     </div>
                 </div>
+                <!-- 12-12o: avatar ring color -->
+                <div style="background: rgba(0,0,0,0.25); border-radius: 12px; padding: 15px; margin-top: 15px;">
+                    <label style="color: #a0c8ff; font-size: 0.85rem; display: block; margin-bottom: 6px;"><i class="fas fa-circle-notch"></i> Avatar Ring Color (the outline around her circle)</label>
+                    <p style="color:#aaa; font-size:0.75rem; margin:0 0 10px;">Pick a swatch or your own color to match the client's website. Used on the splash circle, the phone panel circle and the talking circle.</p>
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <input type="color" id="avatarRingColor" value="#f8c400" oninput="mwMarkRing()" style="width:48px; height:36px; padding:0; border:none; background:none; cursor:pointer;">
+                        <div id="mwRingSwatches" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+                    </div>
+                </div>
                 <div style="background: rgba(0,0,0,0.25); border-radius: 12px; padding: 15px; margin-top: 15px;">
                     <label style="color: #a0c8ff; font-size: 0.85rem; display: block; margin-bottom: 6px;"><i class="fas fa-user-circle"></i> Live Avatar in the Circle (while she is talking)</label>
                     <p style="color:#aaa; font-size:0.75rem; margin:0 0 10px;">If the avatar looks too big or off-center in the corner circle during a conversation, shrink or move her here. 100% / 0 / 0 is the original setting. You can only see this on the real page during a live conversation.</p>
@@ -2172,6 +2181,7 @@ let configManager = {
                     presentsText: document.getElementById('splashPresentsText')?.value || 'Presents:',
                     serviceLine: document.getElementById('splashServiceLine')?.value || 'Offering Friendly Customer Service 24/7',
                     openingMessage: document.getElementById('splashOpeningMessage') ? document.getElementById('splashOpeningMessage').value.trim() : 'Hello!',
+                    ringColor: document.getElementById('avatarRingColor')?.value || '#f8c400',
                     liveAvatar: {
                         scale: Number(document.getElementById('liveAvatarScale')?.value || 100),
                         x: Number(document.getElementById('liveAvatarX')?.value || 0),
@@ -2506,6 +2516,8 @@ document.getElementById('emailSubject').value = emailConfig.emailSubject || '';
     document.getElementById('persistentButtonLabel').value = pbc.label != null ? pbc.label : 'Ask Tess';
     document.getElementById('persistentBgColor').value = (!pbc.gradientTop || (pbc.gradientTop.toLowerCase() === '#f8c400' && (pbc.gradientBottom || '').toLowerCase() === '#d4a000')) ? '#000000' : pbc.gradientTop;
     var la = splash.liveAvatar || {};
+    document.getElementById('avatarRingColor').value = /^#[0-9a-f]{6}$/i.test(splash.ringColor || '') ? splash.ringColor : '#f8c400';
+    if (typeof mwMarkRing === 'function') mwMarkRing();
     document.getElementById('liveAvatarScale').value = la.scale || 100;
     document.getElementById('liveAvatarX').value = la.x || 0;
     document.getElementById('liveAvatarY').value = la.y || 0;
@@ -3763,12 +3775,16 @@ async function exportBridgeOnly() {
         code += '        .splash-navy h1 { font-family: \'Playfair Display\', serif; font-style: italic; font-weight: 700; font-size: 2.9rem; color: #fff; display: flex; align-items: center; justify-content: center; gap: 10px; letter-spacing: 0.01em; margin: 0 0 0 -20px; }\n';
         code += '        .splash-navy h1 .sparkle { font-size: 1.95rem; filter: drop-shadow(0 0 6px rgba(248,196,0,0.7)); }\n';
         code += '        .splash-navy h2 { font-family: Arial, Helvetica, sans-serif; font-style: italic; color: rgba(255,255,255,0.92); font-size: 1.35rem; font-weight: 400; margin: 2px 0 22px; text-align: center; }\n';
+        var mwRingHex = config.modules?.splashScreen?.ringColor;
+        if (!/^#[0-9a-f]{6}$/i.test(mwRingHex || '')) mwRingHex = '#f8c400';
+        var mwRingRgb = parseInt(mwRingHex.slice(1, 3), 16) + ',' + parseInt(mwRingHex.slice(3, 5), 16) + ',' + parseInt(mwRingHex.slice(5, 7), 16);
+        var mwRingA = 'rgba(' + mwRingRgb + ',0.85)', mwRingG = 'rgba(' + mwRingRgb + ',0.12)';
         code += '        .splash-avatar-container {\n';
         code += '            width: 175px; height: 175px; margin: 0 auto 20px;\n';
         code += '            border-radius: 50%; overflow: hidden;\n';
         code += '            background: #000;\n';
-        code += '            border: 3px solid rgba(248,196,0,0.85);\n';
-        code += '            box-shadow: 0 0 0 6px rgba(248,196,0,0.12), 0 20px 40px rgba(0,0,0,0.5);\n';
+        code += '            border: 3px solid ' + mwRingA + ';\n';
+        code += '            box-shadow: 0 0 0 6px ' + mwRingG + ', 0 20px 40px rgba(0,0,0,0.5);\n';
         code += '            display: flex; align-items: center; justify-content: center;\n';
         code += '            position: relative;\n';
         code += '        }\n';
@@ -3823,14 +3839,14 @@ async function exportBridgeOnly() {
         code += '            position: absolute; inset: 0;\n';
         code += '            border-radius: 50%; overflow: hidden;\n';
         code += '            background: #000;\n';
-        code += '            border: 3px solid rgba(248,196,0,0.85);\n';
-        code += '            box-shadow: 0 0 0 6px rgba(248,196,0,0.12), 0 10px 30px rgba(0,0,0,0.5);\n';
+        code += '            border: 3px solid ' + mwRingA + ';\n';
+        code += '            box-shadow: 0 0 0 6px ' + mwRingG + ', 0 10px 30px rgba(0,0,0,0.5);\n';
         code += '            display: flex; align-items: center; justify-content: center;\n';
         code += '        }\n';
         code += '        #main-widget-close-btn {\n';
         code += '            position: absolute; top: -6px; right: -6px;\n';
         code += '            width: 26px; height: 26px; border-radius: 50%;\n';
-        code += '            background: #0a1a2f; border: 2px solid #f8c400; color: #f8c400;\n';
+        code += '            background: #0a1a2f; border: 2px solid ' + mwRingHex + '; color: ' + mwRingHex + ';\n';
         code += '            display: flex; align-items: center; justify-content: center;\n';
         code += '            font-size: 14px; font-weight: bold; cursor: pointer;\n';
         code += '            z-index: 1000000;\n';
@@ -3850,7 +3866,7 @@ async function exportBridgeOnly() {
         code += '        }\n';
         code += '\n';
         code += '        @media (max-width: 480px) {\n';
-        code += '            #main-widget-outer { width: 120px; height: 120px; bottom: 16px; right: 16px; }\n';
+        code += '            #main-widget-outer { width: 120px; height: 120px; bottom: 31px; right: 16px; }\n';
         code += '            #persistent-avatar-btn { width: 120px !important; height: 120px !important; }\n';
         code += '            #main-widget-circle-wrap lemon-slice-widget { \n';
         code += '                width: 160px !important; \n';
@@ -6061,8 +6077,9 @@ code += '\n';
         code += '        avatarBtn.id = \'persistent-avatar-btn\';\n';
         code += '        let positionStyles = \'\';\n';
         code += '        \n';
-        code += '        if(position === \'bottom-left\') positionStyles = \'bottom: 20px; left: 20px;\';\n';
-        code += '        else if(position === \'bottom-right\') positionStyles = \'bottom: 20px; right: 20px;\';\n';
+        code += '        var mwBtm = window.innerWidth <= 480 ? 35 : 20; // 12-12o: clear the phone menu bar\n';
+        code += '        if(position === \'bottom-left\') positionStyles = \'bottom: \' + mwBtm + \'px; left: 20px;\';\n';
+        code += '        else if(position === \'bottom-right\') positionStyles = \'bottom: \' + mwBtm + \'px; right: 20px;\';\n';
         code += '        else if(position === \'middle-left\') positionStyles = \'top: 50%; left: 20px; transform: translateY(-50%);\';\n';
         code += '        else if(position === \'middle-right\') positionStyles = \'top: 50%; right: 20px; transform: translateY(-50%);\';\n';
         code += '        \n';
@@ -6595,6 +6612,7 @@ function showPhoneSheet(config, delay) {
 
     // Tess in the circle: the splash video, or the logo if there is no video.
     var av = sheet.querySelector('.mw-avatar');
+    if (/^#[0-9a-f]{6}$/i.test(config.ringColor || '')) av.style.borderColor = config.ringColor;
     if (config.tessVideoUrl) {
         var v = document.createElement('video');
         v.src = config.tessVideoUrl; v.autoplay = true; v.muted = true; v.loop = true; v.playsInline = true;
@@ -6918,7 +6936,7 @@ function mwPreviewDoc(mode, cfg, bg, replay) {
         + 'h1{font-family:"Playfair Display",Georgia,serif;font-style:italic;font-weight:700;font-size:2.9rem;color:#fff;display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 0 -20px}'
         + 'h1 .sp{font-size:1.95rem;filter:drop-shadow(0 0 6px rgba(248,196,0,.7))}'
         + 'h2{font-style:italic;color:rgba(255,255,255,.92);font-size:1.35rem;font-weight:400;margin:2px 0 22px;text-align:center}'
-        + '.av{width:175px;height:175px;margin:0 auto 20px;border-radius:50%;overflow:hidden;background:#000;border:3px solid rgba(248,196,0,.85);box-shadow:0 0 0 6px rgba(248,196,0,.12),0 20px 40px rgba(0,0,0,.5);position:relative;flex:0 0 auto}'
+        + '.av{width:175px;height:175px;margin:0 auto 20px;border-radius:50%;overflow:hidden;background:#000;border:3px solid ' + mwPvRing(.85) + ';box-shadow:0 0 0 6px ' + mwPvRing(.12) + ',0 20px 40px rgba(0,0,0,.5);position:relative;flex:0 0 auto}'
         + '.av video{position:absolute;top:0;left:0;width:100%;height:100%}'
         + '.svc{color:#fff;font-size:14px;margin:55px 0 8px;text-align:center}'
         + '.navy .ticker-container{width:calc(100% + 48px);margin:0 -24px 15px;z-index:2}'
@@ -7264,8 +7282,8 @@ function mwLiveDoc(cfg, bg) {
     var css = 'html,body{margin:0;height:100%;overflow:hidden;font-family:Arial,sans-serif}'
         + 'body{background:#eef1f5 ' + (bg ? 'url(' + bg + ')' : '') + ' right bottom/cover no-repeat}'
         + '#main-widget-outer{position:fixed;bottom:20px;right:20px;width:220px;height:220px}'
-        + '#main-widget-circle-wrap{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#000;border:3px solid rgba(248,196,0,.85);'
-        + 'box-shadow:0 0 0 6px rgba(248,196,0,.12),0 10px 30px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}'
+        + '#main-widget-circle-wrap{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#000;border:3px solid ' + mwPvRing(.85) + ';'
+        + 'box-shadow:0 0 0 6px ' + mwPvRing(.12) + ',0 10px 30px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}'
         + '#main-widget-close-btn{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;background:#0a1a2f;border:2px solid #f8c400;color:#f8c400;'
         + 'display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;z-index:5}'
         + '#main-widget-circle-wrap lemon-slice-widget{position:absolute !important;top:17px !important;left:-2px !important;'
@@ -7273,8 +7291,8 @@ function mwLiveDoc(cfg, bg) {
         + 'width:275px !important;height:400px !important;max-width:none !important;max-height:none !important;zoom:.95 !important}'
         + '#msg{position:fixed;left:16px;top:16px;right:260px;color:#555;font-size:14px;line-height:1.4;background:rgba(255,255,255,.85);padding:10px 12px;border-radius:10px}'
         + '.cap{position:fixed;font-size:13px;font-weight:700;color:#fff;background:rgba(0,0,0,.65);padding:4px 10px;border-radius:12px}'
-        + '#mw-phone-outer{position:fixed;bottom:20px;right:20px;width:120px;height:120px}'
-        + '#mw-phone-wrap{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#000;border:3px solid rgba(248,196,0,.85);box-shadow:0 0 0 6px rgba(248,196,0,.12),0 10px 30px rgba(0,0,0,.5)}'
+        + '#mw-phone-outer{position:fixed;bottom:31px;right:16px;width:120px;height:120px}'
+        + '#mw-phone-wrap{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#000;border:3px solid ' + mwPvRing(.85) + ';box-shadow:0 0 0 6px ' + mwPvRing(.12) + ',0 10px 30px rgba(0,0,0,.5)}'
         + '#mw-phone-wrap lemon-slice-widget{position:absolute !important;top:45px !important;left:-2px !important;width:160px !important;height:240px !important;max-width:none !important;max-height:none !important;zoom:.95 !important;'
         + 'transform:translate(calc(5px + var(--mw-live-mx,0px)),var(--mw-live-my,0px)) scale(var(--mw-live-mscale,1)) !important;transform-origin:50% 25% !important}';
     var body = agent
@@ -7306,6 +7324,48 @@ function mwSetLiveSub(sub) {
     if (mwPv.mode === 'live') mwRenderPreview(true);
 }
 document.addEventListener('DOMContentLoaded', function () { mwSetLiveSub(mwPv.liveSub || 'desktop'); });
+
+
+// ===== 12-12o: avatar ring color =====
+var MW_RING_COLORS = [
+    ['Gold', '#f8c400'], ['White', '#ffffff'], ['Silver', '#c0c7d1'], ['Charcoal', '#374151'], ['Black', '#000000'],
+    ['Navy', '#1e3a8a'], ['Royal Blue', '#2563eb'], ['Sky Blue', '#38bdf8'], ['Teal', '#14b8a6'], ['Green', '#16a34a'],
+    ['Red', '#dc2626'], ['Burgundy', '#7f1d1d'], ['Pink', '#ec4899'], ['Purple', '#7c3aed'], ['Orange', '#f97316'],
+    ['Tan', '#c8a97e'], ['Rose Gold', '#b76e79'], ['Bronze', '#a0522d']
+];
+function mwPvRing(alpha) {
+    var hex = (document.getElementById('avatarRingColor') || {}).value || '#f8c400';
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) hex = '#f8c400';
+    return 'rgba(' + parseInt(hex.slice(1, 3), 16) + ',' + parseInt(hex.slice(3, 5), 16) + ',' + parseInt(hex.slice(5, 7), 16) + ',' + alpha + ')';
+}
+function mwMarkRing() {
+    var cur = ((document.getElementById('avatarRingColor') || {}).value || '').toLowerCase();
+    document.querySelectorAll('#mwRingSwatches button').forEach(function (b) {
+        var on = b.getAttribute('data-c') === cur;
+        b.style.outline = on ? '2px solid #f8c400' : 'none';
+        b.style.outlineOffset = '2px';
+    });
+}
+function mwBuildRingSwatches() {
+    var box = document.getElementById('mwRingSwatches');
+    if (!box || box.children.length) return;
+    MW_RING_COLORS.forEach(function (c) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.title = c[0]; b.setAttribute('data-c', c[1].toLowerCase());
+        b.style.cssText = 'width:28px;height:28px;border-radius:50%;cursor:pointer;border:2px solid rgba(255,255,255,0.25);background:' + c[1] + ';';
+        b.onclick = function () {
+            var inp = document.getElementById('avatarRingColor');
+            inp.value = c[1];
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        box.appendChild(b);
+    });
+    mwMarkRing();
+}
+document.addEventListener('DOMContentLoaded', mwBuildRingSwatches);
+document.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'avatarRingColor' && typeof mwRenderPreview === 'function' && document.getElementById('mwPvPanel') && document.getElementById('mwPvPanel').style.display !== 'none') mwRenderPreview(false);
+}, true);
 
 // Re-render when any splash / panel / video setting changes.
 document.addEventListener('input', mwPvWatch, true);
