@@ -5583,6 +5583,7 @@ code += '\n';
         code += '    // ===== PHONE SLIDE-UP PANEL (12-11o) =====\n';
         code += '    ' + mwIsPhone.toString() + '\n';
         code += '    ' + mwVideoXform.toString() + '\n';
+        code += '    ' + mwTickerSecs.toString() + '\n';
         code += '    ' + showPhoneSheet.toString() + '\n\n';
 
         // ===== SHOW SPLASH FUNCTION =====
@@ -5691,6 +5692,7 @@ code += '\n';
         code += '                    tickerContent.appendChild(span);\n';
         code += '                });\n';
         code += '\n';
+        code += '                tickerContent.style.animationDuration = mwTickerSecs(keywords) + \'s\';\n';
         code += '                tickerContainer.appendChild(tickerContent);\n';
         code += '                navySection.appendChild(tickerContainer);\n';
         code += '            }\n';
@@ -6403,18 +6405,18 @@ function showPhoneSheet(config, delay) {
         st.id = 'mw-sheet-css';
         st.textContent = ''
             + '#splashOverlay.mw-sheet{position:fixed;left:0;right:0;bottom:0;z-index:99999;border-radius:22px 22px 0 0;'
-            + 'padding:10px 0 calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.45);'
+            + 'padding:10px 0 calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.45);'
             + 'transform:translateY(110%);transition:transform .45s cubic-bezier(.2,.9,.3,1);display:flex;flex-direction:column;'
-            + 'align-items:center;gap:12px;font-family:Arial,Helvetica,sans-serif;max-height:62vh;overflow:hidden;touch-action:pan-x;}'
+            + 'align-items:center;gap:20px;font-family:Arial,Helvetica,sans-serif;max-height:80vh;overflow-y:auto;touch-action:pan-x;}'
             + '#splashOverlay.mw-sheet.mw-open{transform:translateY(0);}'
-            + '.mw-sheet .mw-grip{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.45);}'
+            + '.mw-sheet .mw-grip{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.45);flex:0 0 auto;margin-bottom:-8px;}'
             + '.mw-sheet .mw-x{position:absolute;top:8px;right:12px;width:32px;height:32px;border:0;border-radius:50%;'
             + 'background:rgba(0,0,0,.35);color:#fff;font-size:20px;line-height:32px;padding:0;cursor:pointer;}'
             + '.mw-sheet .mw-avatar{position:relative;width:112px;height:112px;border-radius:50%;overflow:hidden;flex:0 0 auto;'
             + 'border:3px solid rgba(255,255,255,.85);box-shadow:0 6px 20px rgba(0,0,0,.45);background:#000;}'
             + '.mw-sheet .mw-avatar video,.mw-sheet .mw-avatar img{position:absolute;inset:0;width:100%;height:100%;}'
-            + '.mw-sheet .ticker-container{width:100% !important;margin:0 !important;}'
-            + '.mw-sheet .mw-btns{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;padding:0 20px;box-sizing:border-box;}'
+            + '.mw-sheet .ticker-container{width:100% !important;margin:0 !important;flex:0 0 auto;}'
+            + '.mw-sheet .mw-btns{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;padding:0 20px;box-sizing:border-box;flex:0 0 auto;}'
             + '.mw-sheet .mw-btns button{width:100%;max-width:340px;border:0;border-radius:10px;cursor:pointer;font-family:inherit;}'
             + '.mw-sheet .mw-primary{padding:14px 12px;font-size:16px;font-weight:700;box-shadow:0 4px 15px rgba(0,0,0,.45);}'
             + '.mw-sheet .mw-secondary{padding:11px 12px;font-size:14px;font-weight:600;}';
@@ -6463,6 +6465,7 @@ function showPhoneSheet(config, delay) {
         kws.concat(kws).forEach(function (k) {
             var sp = document.createElement('span'); sp.className = 'ticker-item'; sp.textContent = '\u2B50 ' + k; tcon.appendChild(sp);
         });
+        tcon.style.animationDuration = mwTickerSecs(kws) + 's';
         tc.appendChild(tcon);
         sheet.insertBefore(tc, sheet.querySelector('.mw-btns'));
     }
@@ -6507,7 +6510,7 @@ function showPhoneSheet(config, delay) {
             <button type="button" onclick="mwClosePreview()" title="Close" style="border:none; background:rgba(255,255,255,0.1); color:#fff; border-radius:50%; width:30px; height:30px; cursor:pointer; font-size:16px;">×</button>
         </div>
     </div>
-    <div id="mwPvWrap" style="position:relative; overflow:hidden; margin:0 auto; background:#000;">
+    <div id="mwPvWrap" style="position:relative; overflow:hidden; margin:0 auto; background:#000; flex:0 0 auto;">
         <iframe id="mwPvFrame" title="Live preview" style="position:absolute; top:0; left:0; border:0; transform-origin:0 0; background:#fff;"></iframe>
     </div>
     <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center;">
@@ -6519,6 +6522,13 @@ function showPhoneSheet(config, delay) {
 </div>
 <script>
 // ===== 12-12b: Tess video position/size, video uploader, live preview =====
+
+// 12-12d: ticker speed. Seconds for one loop, so longer keyword lists scroll at the same calm speed (about 110 px/s).
+function mwTickerSecs(keywords) {
+    var k = (keywords || []).concat(keywords || []);
+    var chars = k.join('').length;
+    return Math.max(25, Math.round((chars * 7 + k.length * 65) / 110));
+}
 
 // Size + position of Tess's video inside her circle. Shared by the dashboard and the bridge.
 function mwVideoXform(config) {
@@ -6699,12 +6709,15 @@ function mwDoRender(replay) {
     var cfg = mwPreviewConfig();
     var mode = mwPv.mode;
     var vw = mode === 'phone' ? 390 : 900, vh = mode === 'phone' ? 844 : 920;
-    var scale = mode === 'phone' ? 0.62 : 0.56;
+    // 12-12d: shrink to fit the screen height so the bottom is never cut off
+    var room = Math.max(300, window.innerHeight - 250);
+    var scale = Math.min(mode === 'phone' ? 0.62 : 0.56, room / vh);
     var wrap = document.getElementById('mwPvWrap');
     var fr = document.getElementById('mwPvFrame');
     wrap.style.width = Math.round(vw * scale) + 'px';
     wrap.style.height = Math.round(vh * scale) + 'px';
     wrap.style.borderRadius = mode === 'phone' ? '18px' : '8px';
+    wrap.style.boxSizing = 'content-box';
     wrap.style.border = mode === 'phone' ? '6px solid #222' : '1px solid rgba(255,255,255,0.15)';
     fr.style.width = vw + 'px'; fr.style.height = vh + 'px';
     fr.style.transform = 'scale(' + scale + ')';
@@ -6745,10 +6758,10 @@ function mwPreviewDoc(mode, cfg, bg, replay) {
 
     var script = ''
         + 'var D=' + json + ';var cfg=D.cfg||{};'
-        + mwVideoXform.toString() + ';'
+        + mwVideoXform.toString() + ';' + mwTickerSecs.toString() + ';'
         + 'if(D.bg){document.body.style.backgroundImage="url("+D.bg+")";}else{document.getElementById("fake").style.display="block";}'
         + 'function vid(){if(!cfg.tessVideoUrl)return null;var v=document.createElement("video");v.className="mw-tess-video";v.src=cfg.tessVideoUrl;v.autoplay=true;v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("muted","");v.style.objectFit=cfg.tessVideoFit||"cover";v.style.transform=mwVideoXform(cfg);return v;}'
-        + 'function ticker(){var k=String(cfg.tickerKeywords||"").split(",").map(function(s){return s.trim()}).filter(Boolean);if(!k.length)return null;var tc=document.createElement("div");tc.className="ticker-container";var t=document.createElement("div");t.className="ticker-content";k.concat(k).forEach(function(w){var s=document.createElement("span");s.className="ticker-item";s.textContent="\\u2B50 "+w;t.appendChild(s)});tc.appendChild(t);return tc;}'
+        + 'function ticker(){var k=String(cfg.tickerKeywords||"").split(",").map(function(s){return s.trim()}).filter(Boolean);if(!k.length)return null;var tc=document.createElement("div");tc.className="ticker-container";var t=document.createElement("div");t.className="ticker-content";t.style.animationDuration=mwTickerSecs(k)+"s";k.concat(k).forEach(function(w){var s=document.createElement("span");s.className="ticker-item";s.textContent="\\u2B50 "+w;t.appendChild(s)});tc.appendChild(t);return tc;}'
         ;
     if (mode === 'phone') {
         script += ''
@@ -6803,6 +6816,7 @@ function mwPvWatch(e) {
 document.addEventListener('DOMContentLoaded', function () {
     if (localStorage.getItem('mwPvOpen') === '1') setTimeout(mwOpenPreview, 800);
 });
+window.addEventListener('resize', function () { mwRenderPreview(false); });
 
 </script>
 </body>
