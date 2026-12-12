@@ -1127,8 +1127,8 @@
                         <span>Up / Down</span><input type="range" id="liveAvatarY" min="-80" max="80" step="1" value="0" oninput="mwLiveAvatarLabels()"><span id="liveAvatarYVal">0</span>
                         <span style="grid-column:1/-1;color:#f8c400;font-weight:600;margin-top:8px;">📱 Phone circle (smaller)</span>
                         <span>Size</span><input type="range" id="liveAvatarMScale" min="40" max="150" step="1" value="100" oninput="mwLiveAvatarLabels()"><span id="liveAvatarMScaleVal">100%</span>
-                        <span>Left / Right</span><input type="range" id="liveAvatarMX" min="-60" max="60" step="1" value="0" oninput="mwLiveAvatarLabels()"><span id="liveAvatarMXVal">0</span>
-                        <span>Up / Down</span><input type="range" id="liveAvatarMY" min="-60" max="60" step="1" value="0" oninput="mwLiveAvatarLabels()"><span id="liveAvatarMYVal">0</span>
+                        <span>Left / Right</span><input type="range" id="liveAvatarMX" min="-100" max="100" step="1" value="0" oninput="mwLiveAvatarLabels()"><span id="liveAvatarMXVal">0</span>
+                        <span>Up / Down</span><input type="range" id="liveAvatarMY" min="-100" max="100" step="1" value="0" oninput="mwLiveAvatarLabels()"><span id="liveAvatarMYVal">0</span>
                     </div>
                     <div style="text-align:right; margin-top:8px;"><button type="button" onclick="mwLiveAvatarReset()" style="background:rgba(255,255,255,0.1); color:#fff; border:none; padding:6px 14px; border-radius:20px; cursor:pointer;">Reset</button></div>
                 </div>
@@ -3858,7 +3858,8 @@ async function exportBridgeOnly() {
         code += '                /* Dropped her down 5px on mobile too */\n';
         code += '                top: 45px !important; \n';
         code += '                left: -2px !important; \n';
-        code += '                transform: translate(calc(5px + var(--mw-live-mx, 0px)), var(--mw-live-my, 0px)) scale(var(--mw-live-mscale, 1)) !important;\n';
+        code += '                /* 12-12m: -20px left/up so the real phone matches the dashboard preview */\n';
+        code += '                transform: translate(calc(-15px + var(--mw-live-mx, 0px)), calc(-20px + var(--mw-live-my, 0px))) scale(var(--mw-live-mscale, 1)) !important;\n';
         code += '                zoom: 0.90;\n';
         code += '            }\n';
         code += '        }\n';
