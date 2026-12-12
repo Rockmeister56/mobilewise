@@ -981,6 +981,28 @@
         </div>
         <p style="color:#aaa; font-size:0.75rem; margin-top:6px;"><i class="fas fa-info-circle"></i> Same speed whether the list is short or long. Watch it in the Live Preview. Applies to the computer card and the phone panel.</p>
     </div>
+    <div style="margin-top: 18px;">
+        <label style="color:#a0c8ff; font-size:0.85rem; display:block; margin-bottom:8px;"><i class="fas fa-palette"></i> Ticker Colors</label>
+        <div class="mw-ticker-palettes"></div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap:12px; margin-top:12px;">
+            <div class="field"><label>Band Edges</label><input type="color" id="splashTickerEdge" value="#000000"></div>
+            <div class="field"><label>Band Middle</label><input type="color" id="splashTickerMiddle" value="#3a2e08"></div>
+            <div class="field"><label>Top Line</label><input type="color" id="splashTickerLine" value="#f8c400"></div>
+            <div class="field"><label>Text</label><input type="color" id="splashTickerText" value="#ffffff"></div>
+            <div class="field"><label>Icon</label>
+                <select id="splashTickerIcon">
+                    <option value="⭐">⭐ Gold star</option>
+                    <option value="•">• Dot</option>
+                    <option value="◆">◆ Diamond</option>
+                    <option value="✦">✦ Sparkle</option>
+                    <option value="✓">✓ Check</option>
+                    <option value="|">| Divider</option>
+                    <option value="">No icon</option>
+                </select>
+            </div>
+        </div>
+        <p style="color:#aaa; font-size:0.75rem; margin-top:6px;"><i class="fas fa-info-circle"></i> The gold star is an emoji and is always yellow. The other icons take the Text color.</p>
+    </div>
 </div>
 
 <!-- Primary Button Settings (update if needed) -->
@@ -2123,6 +2145,13 @@ let configManager = {
                     tessVideoPosY: Number(document.getElementById('tessVideoPosY')?.value || 0),
                     tickerKeywords: document.getElementById('splashTickerKeywords')?.value || '',
                     tickerSpeed: Number(document.getElementById('splashTickerSpeed')?.value || 100),
+                    tickerStyle: {
+                        edge: document.getElementById('splashTickerEdge')?.value || '#000000',
+                        middle: document.getElementById('splashTickerMiddle')?.value || '#3a2e08',
+                        line: document.getElementById('splashTickerLine')?.value || '#f8c400',
+                        text: document.getElementById('splashTickerText')?.value || '#ffffff',
+                        icon: document.getElementById('splashTickerIcon') ? document.getElementById('splashTickerIcon').value : '\u2B50'
+                    },
                     gradientCenter: document.getElementById('splashGradientCenter')?.value || '#1e4a8a',
                     gradientOuter: document.getElementById('splashGradientOuter')?.value || '#0a1a2f',
                     mobileSheet: {
@@ -2417,6 +2446,7 @@ document.getElementById('emailSubject').value = emailConfig.emailSubject || '';
     document.getElementById('splashSecondaryTextColor').value = splash.secondaryButton?.textColor || '#ffffff';
     if (typeof mwMarkBtnPalettes === 'function') mwMarkBtnPalettes();
     if (typeof mwTickerSpeedLoad === 'function') mwTickerSpeedLoad(splash);
+    if (typeof mwTickerStyleLoad === 'function') mwTickerStyleLoad(splash);
     
     // Persistent button
     document.getElementById('persistentButtonEnabled').checked = splash.persistentButton?.enabled !== false;
@@ -5607,6 +5637,7 @@ code += '\n';
         code += '    ' + mwIsPhone.toString() + '\n';
         code += '    ' + mwVideoXform.toString() + '\n';
         code += '    ' + mwTickerSecs.toString() + '\n';
+        code += '    ' + mwTickerStyle.toString() + '\n';
         code += '    ' + showPhoneSheet.toString() + '\n\n';
 
         // ===== SHOW SPLASH FUNCTION =====
@@ -5717,6 +5748,7 @@ code += '\n';
         code += '\n';
         code += '                tickerContent.style.animationDuration = mwTickerSecs(keywords, config.tickerSpeed) + \'s\';\n';
         code += '                tickerContainer.appendChild(tickerContent);\n';
+        code += '                mwTickerStyle(tickerContainer, config);\n';
         code += '                navySection.appendChild(tickerContainer);\n';
         code += '            }\n';
         code += '        }\n';
@@ -6490,6 +6522,7 @@ function showPhoneSheet(config, delay) {
         });
         tcon.style.animationDuration = mwTickerSecs(kws, config.tickerSpeed) + 's';
         tc.appendChild(tcon);
+        mwTickerStyle(tc, config);
         sheet.insertBefore(tc, sheet.querySelector('.mw-btns'));
     }
 
@@ -6547,6 +6580,19 @@ function showPhoneSheet(config, delay) {
 // ===== 12-12b: Tess video position/size, video uploader, live preview =====
 
 // 12-12d: ticker speed. Seconds for one loop, so longer keyword lists scroll at the same calm speed (about 110 px/s).
+// 12-12g: ticker colors + icon. No tickerStyle saved = original look.
+function mwTickerStyle(tc, config) {
+    var t = config && config.tickerStyle;
+    if (!t || !tc) return;
+    if (t.edge && t.middle) tc.style.setProperty('background', 'linear-gradient(90deg,' + t.edge + ',' + t.middle + ',' + t.edge + ')', 'important');
+    if (t.line) tc.style.setProperty('border-top', '2px solid ' + t.line, 'important');
+    var icon = t.icon == null ? '\u2B50' : t.icon;
+    tc.querySelectorAll('.ticker-item').forEach(function (s) {
+        if (t.text) s.style.setProperty('color', t.text, 'important');
+        s.textContent = s.textContent.replace(/^\u2B50\s*/, icon ? icon + ' ' : '');
+    });
+}
+
 function mwTickerSecs(keywords, speed) {
     var k = (keywords || []).concat(keywords || []);
     var chars = k.join('').length;
@@ -6783,10 +6829,10 @@ function mwPreviewDoc(mode, cfg, bg, replay) {
 
     var script = ''
         + 'var D=' + json + ';var cfg=D.cfg||{};'
-        + mwVideoXform.toString() + ';' + mwTickerSecs.toString() + ';'
+        + mwVideoXform.toString() + ';' + mwTickerSecs.toString() + ';' + mwTickerStyle.toString() + ';'
         + 'if(D.bg){document.body.style.backgroundImage="url("+D.bg+")";}else{document.getElementById("fake").style.display="block";}'
         + 'function vid(){if(!cfg.tessVideoUrl)return null;var v=document.createElement("video");v.className="mw-tess-video";v.src=cfg.tessVideoUrl;v.autoplay=true;v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("muted","");v.style.objectFit=cfg.tessVideoFit||"cover";v.style.transform=mwVideoXform(cfg);return v;}'
-        + 'function ticker(){var k=String(cfg.tickerKeywords||"").split(",").map(function(s){return s.trim()}).filter(Boolean);if(!k.length)return null;var tc=document.createElement("div");tc.className="ticker-container";var t=document.createElement("div");t.className="ticker-content";t.style.animationDuration=mwTickerSecs(k,cfg.tickerSpeed)+"s";k.concat(k).forEach(function(w){var s=document.createElement("span");s.className="ticker-item";s.textContent="\\u2B50 "+w;t.appendChild(s)});tc.appendChild(t);return tc;}'
+        + 'function ticker(){var k=String(cfg.tickerKeywords||"").split(",").map(function(s){return s.trim()}).filter(Boolean);if(!k.length)return null;var tc=document.createElement("div");tc.className="ticker-container";var t=document.createElement("div");t.className="ticker-content";t.style.animationDuration=mwTickerSecs(k,cfg.tickerSpeed)+"s";k.concat(k).forEach(function(w){var s=document.createElement("span");s.className="ticker-item";s.textContent="\\u2B50 "+w;t.appendChild(s)});tc.appendChild(t);mwTickerStyle(tc,cfg);return tc;}'
         ;
     if (mode === 'phone') {
         script += ''
@@ -6995,6 +7041,74 @@ function mwMarkBtnPalettes() {
 }
 document.addEventListener('DOMContentLoaded', function () { mwBuildBtnPalettes(); mwTickerSpeedLabel(); });
 document.addEventListener('input', function (e) { if (/^splash(Primary|Secondary)/.test((e.target && e.target.id) || '')) mwMarkBtnPalettes(); }, true);
+
+
+// ===== 12-12g: ticker color palettes =====
+// [name, edge, middle, line, text, icon]
+var MW_TICKER_PALETTES = [
+    ['Gold Glow', '#000000', '#3a2e08', '#f8c400', '#ffffff', '\u2B50'],
+    ['Clean Black', '#000000', '#111111', '#000000', '#ffffff', '\u2022'],
+    ['Charcoal', '#1a1a1a', '#3a3a3a', '#6b7280', '#ffffff', '\u2022'],
+    ['Silver', '#2a2d33', '#4a4f57', '#c5cbd3', '#ffffff', '\u25C6'],
+    ['White Band', '#e5e8ee', '#ffffff', '#d1d5db', '#1f2937', '\u2022'],
+    ['Midnight Blue', '#000000', '#0d1b33', '#3a6fd8', '#ffffff', '\u2726'],
+    ['Navy Band', '#0f2347', '#1e4a8a', '#0f2347', '#ffffff', '\u2022'],
+    ['Teal Glow', '#000000', '#0b3838', '#20c4c4', '#ffffff', '\u2726'],
+    ['Green Glow', '#000000', '#0b2e16', '#34c759', '#ffffff', '\u2713'],
+    ['Gold Band', '#b8860b', '#f8c400', '#8a6a00', '#0a0f1e', '\u25C6'],
+    ['Tan Band', '#8a6f4d', '#c9ab82', '#6b5236', '#1f160d', '\u2022'],
+    ['Burgundy', '#1a0509', '#5a1426', '#a3284a', '#ffffff', '\u2022']
+];
+function mwTickerStyleLoad(splash) {
+    var t = (splash && splash.tickerStyle) || {};
+    var set = function (id, v) { var el = document.getElementById(id); if (el) el.value = v; };
+    set('splashTickerEdge', t.edge || '#000000');
+    set('splashTickerMiddle', t.middle || '#3a2e08');
+    set('splashTickerLine', t.line || '#f8c400');
+    set('splashTickerText', t.text || '#ffffff');
+    set('splashTickerIcon', t.icon == null ? '\u2B50' : t.icon);
+    mwMarkTickerPalettes();
+}
+function mwBuildTickerPalettes() {
+    var box = document.querySelector('.mw-ticker-palettes');
+    if (!box) return;
+    box.innerHTML = '<div style="color:#aaa;font-size:0.8rem;margin-bottom:8px;">Click a style, or fine-tune the colors below.</div>'
+        + '<div class="mw-tpal-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;"></div>';
+    var grid = box.querySelector('.mw-tpal-grid');
+    MW_TICKER_PALETTES.forEach(function (p) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.title = p[0];
+        b.setAttribute('data-key', [p[1], p[2], p[3], p[4], p[5]].join('|').toLowerCase());
+        b.style.cssText = 'border:2px solid rgba(255,255,255,0.12);border-radius:10px;padding:6px;cursor:pointer;background:rgba(0,0,0,0.3);text-align:center;';
+        var ic = p[5] ? p[5] + ' ' : '';
+        b.innerHTML = '<div style="background:linear-gradient(90deg,' + p[1] + ',' + p[2] + ',' + p[1] + ');border-top:2px solid ' + p[3] + ';color:' + p[4]
+            + ';font-size:0.72rem;padding:6px 4px;white-space:nowrap;overflow:hidden;">' + ic + 'Buying ' + ic + 'Selling</div>'
+            + '<div style="font-size:0.7rem;color:#ddd;margin-top:4px;">' + p[0] + '</div>';
+        b.addEventListener('click', function () {
+            mwSetColor('splashTickerEdge', p[1]);
+            mwSetColor('splashTickerMiddle', p[2]);
+            mwSetColor('splashTickerLine', p[3]);
+            mwSetColor('splashTickerText', p[4]);
+            var sel = document.getElementById('splashTickerIcon');
+            sel.value = p[5]; sel.dispatchEvent(new Event('change', { bubbles: true }));
+            mwMarkTickerPalettes();
+        });
+        grid.appendChild(b);
+    });
+    mwMarkTickerPalettes();
+}
+function mwMarkTickerPalettes() {
+    var g = function (id) { return ((document.getElementById(id) || {}).value || ''); };
+    var key = [g('splashTickerEdge'), g('splashTickerMiddle'), g('splashTickerLine'), g('splashTickerText'), g('splashTickerIcon')].join('|').toLowerCase();
+    document.querySelectorAll('.mw-ticker-palettes button[data-key]').forEach(function (btn) {
+        var on = btn.getAttribute('data-key') === key;
+        btn.style.borderColor = on ? '#f8c400' : 'rgba(255,255,255,0.12)';
+        btn.style.boxShadow = on ? '0 0 0 2px rgba(248,196,0,0.4)' : 'none';
+    });
+}
+document.addEventListener('DOMContentLoaded', mwBuildTickerPalettes);
+document.addEventListener('input', function (e) { if (/^splashTicker/.test((e.target && e.target.id) || '')) mwMarkTickerPalettes(); }, true);
+document.addEventListener('change', function (e) { if (/^splashTicker/.test((e.target && e.target.id) || '')) mwMarkTickerPalettes(); }, true);
 
 // Re-render when any splash / panel / video setting changes.
 document.addEventListener('input', mwPvWatch, true);
