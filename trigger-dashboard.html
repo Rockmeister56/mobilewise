@@ -971,6 +971,16 @@
             <i class="fas fa-info-circle"></i> Type your own keywords for each client, or load a preset above. They will scroll at the bottom of Tess's video.
         </p>
     </div>
+    <div style="margin-top: 15px;">
+        <label style="color:#a0c8ff; font-size:0.85rem; display:block; margin-bottom:8px;"><i class="fas fa-tachometer-alt"></i> Ticker Speed</label>
+        <div style="display:grid; grid-template-columns: 60px 1fr 60px 90px; gap:10px; align-items:center; color:#ddd; font-size:0.85rem;">
+            <span>Slower</span>
+            <input type="range" id="splashTickerSpeed" min="25" max="200" step="5" value="100" oninput="mwTickerSpeedLabel()">
+            <span>Faster</span>
+            <span id="splashTickerSpeedVal" style="color:#f8c400; font-weight:700;">Normal</span>
+        </div>
+        <p style="color:#aaa; font-size:0.75rem; margin-top:6px;"><i class="fas fa-info-circle"></i> Same speed whether the list is short or long. Watch it in the Live Preview. Applies to the computer card and the phone panel.</p>
+    </div>
 </div>
 
 <!-- Primary Button Settings (update if needed) -->
@@ -1008,6 +1018,7 @@
         <label>Text Color</label>
         <input type="color" id="splashPrimaryTextColor" value="#0a0f1e">
     </div>
+    <div class="mw-btn-palettes" data-kind="primary"></div>
 </div>
 
             <!-- Secondary Button Settings -->
@@ -1025,6 +1036,11 @@
                         <input type="color" id="splashSecondaryColor" value="#555555" onchange="updateSplashPreview()">
                     </div>
                 </div>
+                <div class="field" style="margin-top: 15px; max-width: 200px;">
+                    <label>Text Color</label>
+                    <input type="color" id="splashSecondaryTextColor" value="#ffffff">
+                </div>
+                <div class="mw-btn-palettes" data-kind="secondary"></div>
             </div>
 
             <!-- Persistent Button Settings -->
@@ -2106,6 +2122,7 @@ let configManager = {
                     tessVideoPosX: Number(document.getElementById('tessVideoPosX')?.value || 0),
                     tessVideoPosY: Number(document.getElementById('tessVideoPosY')?.value || 0),
                     tickerKeywords: document.getElementById('splashTickerKeywords')?.value || '',
+                    tickerSpeed: Number(document.getElementById('splashTickerSpeed')?.value || 100),
                     gradientCenter: document.getElementById('splashGradientCenter')?.value || '#1e4a8a',
                     gradientOuter: document.getElementById('splashGradientOuter')?.value || '#0a1a2f',
                     mobileSheet: {
@@ -2125,8 +2142,8 @@ let configManager = {
                         text: document.getElementById('splashSecondaryText')?.value || 'Just Browsing',
                         gradientTop: document.getElementById('splashSecondaryColor')?.value || '#3a4050',
                         gradientBottom: mwShade(document.getElementById('splashSecondaryColor')?.value, -28) || '#2a2f3f',
-                        hoverTop: document.getElementById('splashSecondaryHoverTop')?.value || '#4a5060',
-                        hoverBottom: document.getElementById('splashSecondaryHoverBottom')?.value || '#3a4050',
+                        hoverTop: mwShade(document.getElementById('splashSecondaryColor')?.value, 12) || '#4a5060',
+                        hoverBottom: mwShade(document.getElementById('splashSecondaryColor')?.value, -18) || '#3a4050',
                         textColor: document.getElementById('splashSecondaryTextColor')?.value || '#ffffff'
                     },
                     persistentButton: {
@@ -2397,6 +2414,9 @@ document.getElementById('emailSubject').value = emailConfig.emailSubject || '';
     // Secondary button
     document.getElementById('splashSecondaryText').value = splash.secondaryButton?.text || 'Just Browsing';
     document.getElementById('splashSecondaryColor').value = splash.secondaryButton?.gradientTop || '#555555';
+    document.getElementById('splashSecondaryTextColor').value = splash.secondaryButton?.textColor || '#ffffff';
+    if (typeof mwMarkBtnPalettes === 'function') mwMarkBtnPalettes();
+    if (typeof mwTickerSpeedLoad === 'function') mwTickerSpeedLoad(splash);
     
     // Persistent button
     document.getElementById('persistentButtonEnabled').checked = splash.persistentButton?.enabled !== false;
@@ -5695,7 +5715,7 @@ code += '\n';
         code += '                    tickerContent.appendChild(span);\n';
         code += '                });\n';
         code += '\n';
-        code += '                tickerContent.style.animationDuration = mwTickerSecs(keywords) + \'s\';\n';
+        code += '                tickerContent.style.animationDuration = mwTickerSecs(keywords, config.tickerSpeed) + \'s\';\n';
         code += '                tickerContainer.appendChild(tickerContent);\n';
         code += '                navySection.appendChild(tickerContainer);\n';
         code += '            }\n';
@@ -6468,7 +6488,7 @@ function showPhoneSheet(config, delay) {
         kws.concat(kws).forEach(function (k) {
             var sp = document.createElement('span'); sp.className = 'ticker-item'; sp.textContent = '\u2B50 ' + k; tcon.appendChild(sp);
         });
-        tcon.style.animationDuration = mwTickerSecs(kws) + 's';
+        tcon.style.animationDuration = mwTickerSecs(kws, config.tickerSpeed) + 's';
         tc.appendChild(tcon);
         sheet.insertBefore(tc, sheet.querySelector('.mw-btns'));
     }
@@ -6527,10 +6547,12 @@ function showPhoneSheet(config, delay) {
 // ===== 12-12b: Tess video position/size, video uploader, live preview =====
 
 // 12-12d: ticker speed. Seconds for one loop, so longer keyword lists scroll at the same calm speed (about 110 px/s).
-function mwTickerSecs(keywords) {
+function mwTickerSecs(keywords, speed) {
     var k = (keywords || []).concat(keywords || []);
     var chars = k.join('').length;
-    return Math.max(25, Math.round((chars * 7 + k.length * 65) / 110));
+    var secs = Math.max(25, (chars * 7 + k.length * 65) / 110);
+    var pct = Math.min(200, Math.max(25, Number(speed) || 100));
+    return Math.round(secs * 100 / pct);
 }
 
 // Size + position of Tess's video inside her circle. Shared by the dashboard and the bridge.
@@ -6764,7 +6786,7 @@ function mwPreviewDoc(mode, cfg, bg, replay) {
         + mwVideoXform.toString() + ';' + mwTickerSecs.toString() + ';'
         + 'if(D.bg){document.body.style.backgroundImage="url("+D.bg+")";}else{document.getElementById("fake").style.display="block";}'
         + 'function vid(){if(!cfg.tessVideoUrl)return null;var v=document.createElement("video");v.className="mw-tess-video";v.src=cfg.tessVideoUrl;v.autoplay=true;v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("muted","");v.style.objectFit=cfg.tessVideoFit||"cover";v.style.transform=mwVideoXform(cfg);return v;}'
-        + 'function ticker(){var k=String(cfg.tickerKeywords||"").split(",").map(function(s){return s.trim()}).filter(Boolean);if(!k.length)return null;var tc=document.createElement("div");tc.className="ticker-container";var t=document.createElement("div");t.className="ticker-content";t.style.animationDuration=mwTickerSecs(k)+"s";k.concat(k).forEach(function(w){var s=document.createElement("span");s.className="ticker-item";s.textContent="\\u2B50 "+w;t.appendChild(s)});tc.appendChild(t);return tc;}'
+        + 'function ticker(){var k=String(cfg.tickerKeywords||"").split(",").map(function(s){return s.trim()}).filter(Boolean);if(!k.length)return null;var tc=document.createElement("div");tc.className="ticker-container";var t=document.createElement("div");t.className="ticker-content";t.style.animationDuration=mwTickerSecs(k,cfg.tickerSpeed)+"s";k.concat(k).forEach(function(w){var s=document.createElement("span");s.className="ticker-item";s.textContent="\\u2B50 "+w;t.appendChild(s)});tc.appendChild(t);return tc;}'
         ;
     if (mode === 'phone') {
         script += ''
@@ -6873,6 +6895,106 @@ function mwMarkPalettes() {
 }
 document.addEventListener('DOMContentLoaded', mwBuildPalettes);
 document.addEventListener('input', function (e) { if (/^(splashGradient|mobileSheet)/.test((e.target && e.target.id) || '')) mwMarkPalettes(); }, true);
+
+
+// ===== 12-12f: ticker speed =====
+function mwTickerSpeedLabel() {
+    var v = Number((document.getElementById('splashTickerSpeed') || {}).value || 100);
+    var t = v === 100 ? 'Normal' : v < 100 ? (v <= 50 ? 'Very slow' : 'Slower') + ' ' + v + '%' : (v >= 150 ? 'Very fast' : 'Faster') + ' ' + v + '%';
+    var el = document.getElementById('splashTickerSpeedVal'); if (el) el.textContent = t;
+}
+function mwTickerSpeedLoad(splash) {
+    var el = document.getElementById('splashTickerSpeed');
+    if (el) el.value = (splash && splash.tickerSpeed) || 100;
+    mwTickerSpeedLabel();
+}
+
+// ===== 12-12f: button palettes =====
+// [name, top, bottom, text]
+var MW_PRIMARY_PALETTES = [
+    ['Gold', '#f8c400', '#d4a000', '#0a0f1e'],
+    ['Bright Yellow', '#ffe14d', '#f5b800', '#0a0f1e'],
+    ['Orange', '#ff9a3c', '#e0661a', '#ffffff'],
+    ['Red', '#ef4444', '#b91c1c', '#ffffff'],
+    ['Pink', '#ff5fa2', '#d12a74', '#ffffff'],
+    ['Green', '#34c759', '#1e8e3e', '#ffffff'],
+    ['Emerald', '#1fbf75', '#0e7a46', '#ffffff'],
+    ['Teal', '#20c4c4', '#0e8080', '#ffffff'],
+    ['Sky Blue', '#4aa8ff', '#1a6fd6', '#ffffff'],
+    ['Royal Blue', '#3b7bea', '#163f8c', '#ffffff'],
+    ['Navy', '#2b5596', '#0f2347', '#ffffff'],
+    ['Purple', '#8e5bd9', '#5a2fa3', '#ffffff'],
+    ['Tan', '#e6cba3', '#b8956a', '#2b1f16'],
+    ['Silver', '#f2f4f7', '#c5cbd3', '#0a0f1e'],
+    ['White', '#ffffff', '#e6e9ee', '#0a0f1e'],
+    ['Black', '#3a3a3a', '#0a0a0a', '#ffffff']
+];
+// [name, color, text] – bottom shade is made automatically
+var MW_SECONDARY_PALETTES = [
+    ['Slate', '#3a4050', '#ffffff'],
+    ['Charcoal', '#2b2b2b', '#ffffff'],
+    ['Gray', '#6b7280', '#ffffff'],
+    ['Light Gray', '#d1d5db', '#1f2937'],
+    ['White', '#ffffff', '#1f2937'],
+    ['Navy', '#1e3a6b', '#ffffff'],
+    ['Blue', '#2f6fd6', '#ffffff'],
+    ['Teal', '#0f6b6b', '#ffffff'],
+    ['Green', '#2e7d32', '#ffffff'],
+    ['Burgundy', '#7a1e36', '#ffffff'],
+    ['Brown', '#6b4f3a', '#ffffff'],
+    ['Black', '#111111', '#ffffff']
+];
+function mwSetColor(id, val) {
+    var el = document.getElementById(id); if (!el) return;
+    el.value = val; el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function mwBuildBtnPalettes() {
+    document.querySelectorAll('.mw-btn-palettes').forEach(function (box) {
+        var primary = box.getAttribute('data-kind') === 'primary';
+        box.style.marginTop = '15px';
+        box.innerHTML = '<div style="color:#a0c8ff;font-size:0.85rem;margin-bottom:8px;">🎨 Quick button styles: click one to use it</div>'
+            + '<div class="mw-bpal-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;"></div>';
+        var grid = box.querySelector('.mw-bpal-grid');
+        (primary ? MW_PRIMARY_PALETTES : MW_SECONDARY_PALETTES).forEach(function (p) {
+            var top = p[1], bot = primary ? p[2] : mwShade(p[1], -28), txt = primary ? p[3] : p[2];
+            var b = document.createElement('button');
+            b.type = 'button'; b.title = p[0];
+            b.setAttribute('data-top', top); b.setAttribute('data-text', txt);
+            b.style.cssText = 'border:2px solid rgba(255,255,255,0.12);border-radius:10px;padding:8px 6px;cursor:pointer;background:rgba(0,0,0,0.3);';
+            b.innerHTML = '<div style="border-radius:8px;padding:9px 4px;font-size:0.75rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+                + 'background:linear-gradient(145deg,' + top + ',' + bot + ');color:' + txt + ';box-shadow:0 3px 8px rgba(0,0,0,0.4);">' + p[0] + '</div>';
+            b.addEventListener('click', function () {
+                if (primary) {
+                    mwSetColor('splashPrimaryTop', top);
+                    mwSetColor('splashPrimaryBottom', bot);
+                    mwSetColor('splashPrimaryHoverTop', mwShade(top, 12) || top);
+                    mwSetColor('splashPrimaryHoverBottom', mwShade(bot, 12) || bot);
+                    mwSetColor('splashPrimaryTextColor', txt);
+                } else {
+                    mwSetColor('splashSecondaryColor', top);
+                    mwSetColor('splashSecondaryTextColor', txt);
+                }
+                mwMarkBtnPalettes();
+            });
+            grid.appendChild(b);
+        });
+    });
+    mwMarkBtnPalettes();
+}
+function mwMarkBtnPalettes() {
+    document.querySelectorAll('.mw-btn-palettes').forEach(function (box) {
+        var primary = box.getAttribute('data-kind') === 'primary';
+        var cur = ((document.getElementById(primary ? 'splashPrimaryTop' : 'splashSecondaryColor') || {}).value || '').toLowerCase();
+        var curT = ((document.getElementById(primary ? 'splashPrimaryTextColor' : 'splashSecondaryTextColor') || {}).value || '').toLowerCase();
+        box.querySelectorAll('button[data-top]').forEach(function (btn) {
+            var on = btn.getAttribute('data-top').toLowerCase() === cur && btn.getAttribute('data-text').toLowerCase() === curT;
+            btn.style.borderColor = on ? '#f8c400' : 'rgba(255,255,255,0.12)';
+            btn.style.boxShadow = on ? '0 0 0 2px rgba(248,196,0,0.4)' : 'none';
+        });
+    });
+}
+document.addEventListener('DOMContentLoaded', function () { mwBuildBtnPalettes(); mwTickerSpeedLabel(); });
+document.addEventListener('input', function (e) { if (/^splash(Primary|Secondary)/.test((e.target && e.target.id) || '')) mwMarkBtnPalettes(); }, true);
 
 // Re-render when any splash / panel / video setting changes.
 document.addEventListener('input', mwPvWatch, true);
