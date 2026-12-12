@@ -909,6 +909,13 @@
     </div>
 </div>
 
+<!-- 12-12i: opening message -->
+<div style="background: rgba(0,0,0,0.2); border-radius: 16px; padding: 20px; margin-bottom: 20px; border-left: 4px solid #f8c400;">
+    <h4 style="color: #f8c400; margin-bottom: 6px;">💬 Opening Message</h4>
+    <p style="color: rgba(255,255,255,0.7); font-size: 0.85rem; margin: 0 0 12px;">When a visitor taps the AI button, the bridge quietly sends this to the avatar <b>as if the visitor said it</b>, so the avatar greets them. Write it in the visitor's voice. Don't put the avatar's name here, or the avatar will think the visitor has that name. If the visitor's name is known, " My name is …" is added automatically. Leave it empty to send nothing.</p>
+    <input type="text" id="splashOpeningMessage" value="Hello!" placeholder="e.g., Hello! I'm on your website and have a question." style="width:100%; padding:12px;">
+</div>
+
 <!-- Splash Background Gradient -->
 <div style="background: rgba(0,0,0,0.2); border-radius: 16px; padding: 20px; margin-bottom: 20px;">
     <h4 style="color: #f8c400; margin-bottom: 15px;">🎨 Splash Background Gradient</h4>
@@ -2137,6 +2144,7 @@ let configManager = {
                     subtitle: document.getElementById('splashSubtitle')?.value || 'Your Helpful AI Web Assistant',
                     presentsText: document.getElementById('splashPresentsText')?.value || 'Presents:',
                     serviceLine: document.getElementById('splashServiceLine')?.value || 'Offering Friendly Customer Service 24/7',
+                    openingMessage: document.getElementById('splashOpeningMessage') ? document.getElementById('splashOpeningMessage').value.trim() : 'Hello!',
                     tessVideoUrl: document.getElementById('splashTessVideoUrl')?.value || '',
                     preloaderAudioData: document.getElementById('preloaderAudioUrl')?.value || document.getElementById('preloaderAudioData')?.value || '',
                     tessVideoFit: document.getElementById('tessVideoFit')?.value || 'cover',
@@ -2393,6 +2401,9 @@ populateClientSelect() {
     document.getElementById('splashSubtitle').value = splash.subtitle || 'Your Helpful AI Web Assistant';
     document.getElementById('splashPresentsText').value = splash.presentsText || 'Presents:';
     document.getElementById('splashServiceLine').value = splash.serviceLine || 'Offering Friendly Customer Service 24/7';
+    // 12-12i: AdSpend keeps its old primer until changed; everyone else defaults to a plain hello
+    if (document.getElementById('splashOpeningMessage')) document.getElementById('splashOpeningMessage').value = (splash.openingMessage != null) ? splash.openingMessage
+        : (client.id === 'adspend-audit-group' ? "Hi, I'm Tess from AdSpend Audit Group. Thanks for checking out your free PPC audit report." : 'Hello!');
     document.getElementById('splashTessVideoUrl').value = splash.tessVideoUrl || '';
     const savedAudio = splash.preloaderAudioData || '';
     if (savedAudio.startsWith('data:')) {
@@ -2703,25 +2714,39 @@ const supabaseData = {
             
             // ===== 2. GENERATE INSTALLATION GUIDE =====
             setTimeout(() => {
-                const guideCode = `BOTEMIA INSTALLATION GUIDE
-    ========================
-    Client: ${config.name}
-    Client ID: ${config.id}
-    Generated: ${new Date().toLocaleString()}
+                const guideCode = `MOBILEWISE AI INSTALLATION GUIDE
+================================
+Client: ${config.name}
+Client ID: ${config.id}
+Generated: ${new Date().toLocaleString()}
 
-    INSTALLATION STEPS:
-    1. Upload the bridge file to your website's root folder
-    2. Add this line to your website, just before the closing <\/body> tag:
-       <script src="bridge-${config.id}.js"><\/script>
-    3. That's it! The widget will load automatically
+INSTALLATION STEPS:
+1. Upload the bridge file (bridge-${config.id}.js) to the same folder
+   as the web page Tess will appear on.
 
-    TROUBLESHOOTING:
-    - Open browser console (F12) to verify bridge loaded
-    - Look for "✅ Widget created" message
-    - Config is available at window.BotemiaConfig
+2. Paste these 3 lines into that page, just before the closing <\/body> tag:
 
-    SUPPORT:
-    Contact: support@botemia.com`;
+   <script src="https://unpkg.com/@daily-co/daily-js"><\/script>
+   <script src="bridge-${config.id}.js" defer><\/script>
+   <script src="https://mobilewise.netlify.app/health/health-client.js?clientId=${config.id}"><\/script>
+
+   Line 1 loads the live video call.
+   Line 2 loads Tess (keep the word "defer" so she waits for the page to finish loading).
+   Line 3 reports the site to the MobileWise health dashboard.
+
+3. Do NOT add LemonSlice's own widget code to the page. The bridge adds Tess itself.
+
+4. That's it! Tess loads automatically: the launch card on computers and tablets,
+   the slide-up panel on smartphones.
+
+TROUBLESHOOTING:
+- Open the browser console (F12) to check the bridge loaded
+- Look for the "✅ Widget created" message
+- Settings are available at window.BotemiaConfig
+- To see the phone panel on a computer, add ?mwphone=1 to the end of the page address
+
+SUPPORT:
+Contact: mobilewise.ai@gmail.com`;
 
                 const guideBlob = new Blob([guideCode], { type: 'text/plain' });
                 const guideLink = document.createElement('a');
@@ -5910,8 +5935,10 @@ code += '\n';
         code += '                        await new Promise(resolve => setTimeout(resolve, 2000));\n';
         code += '                        if (typeof window.mainWidget.sendMessage === \'function\') {\n';
         code += '                            var prospectName = localStorage.getItem("prospectName") || "";\n';
-        code += '                            var greeting = prospectName ? "Hi " + prospectName + ", I\'m Tess from AdSpend Audit Group. Thanks for checking out your free PPC audit report." : "Hi, I\'m Tess from AdSpend Audit Group. Thanks for checking out your free PPC audit report.";\n';
-        code += '                            await window.mainWidget.sendMessage(greeting);\n';
+        code += '                            var openMsg = window.BotemiaConfig.modules?.splashScreen?.openingMessage;\n';
+        code += '                            if (openMsg == null) openMsg = "Hello!";\n';
+        code += '                            var greeting = openMsg ? (prospectName ? openMsg + " My name is " + prospectName + "." : openMsg) : "";\n';
+        code += '                            if (greeting) await window.mainWidget.sendMessage(greeting);\n';
         code += '                            console.log("✅ Tess primed with greeting");\n';
         code += '                        }\n';
         code += '                            // Keyboard shortcut: Ctrl+X to stop Tess\n';
