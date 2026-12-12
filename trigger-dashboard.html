@@ -1121,9 +1121,14 @@
                     <label style="color: #a0c8ff; font-size: 0.85rem; display: block; margin-bottom: 6px;"><i class="fas fa-user-circle"></i> Live Avatar in the Circle (while she is talking)</label>
                     <p style="color:#aaa; font-size:0.75rem; margin:0 0 10px;">If the avatar looks too big or off-center in the corner circle during a conversation, shrink or move her here. 100% / 0 / 0 is the original setting. You can only see this on the real page during a live conversation.</p>
                     <div style="display:grid; grid-template-columns: 130px 1fr 70px; gap:8px 12px; align-items:center; color:#ddd; font-size:0.85rem;">
+                        <span style="grid-column:1/-1;color:#f8c400;font-weight:600;">🖥 Computer circle</span>
                         <span>Size</span><input type="range" id="liveAvatarScale" min="50" max="150" step="1" value="100" oninput="mwLiveAvatarLabels()"><span id="liveAvatarScaleVal">100%</span>
                         <span>Left / Right</span><input type="range" id="liveAvatarX" min="-80" max="80" step="1" value="0" oninput="mwLiveAvatarLabels()"><span id="liveAvatarXVal">0</span>
                         <span>Up / Down</span><input type="range" id="liveAvatarY" min="-80" max="80" step="1" value="0" oninput="mwLiveAvatarLabels()"><span id="liveAvatarYVal">0</span>
+                        <span style="grid-column:1/-1;color:#f8c400;font-weight:600;margin-top:8px;">📱 Phone circle (smaller)</span>
+                        <span>Size</span><input type="range" id="liveAvatarMScale" min="40" max="150" step="1" value="100" oninput="mwLiveAvatarLabels()"><span id="liveAvatarMScaleVal">100%</span>
+                        <span>Left / Right</span><input type="range" id="liveAvatarMX" min="-60" max="60" step="1" value="0" oninput="mwLiveAvatarLabels()"><span id="liveAvatarMXVal">0</span>
+                        <span>Up / Down</span><input type="range" id="liveAvatarMY" min="-60" max="60" step="1" value="0" oninput="mwLiveAvatarLabels()"><span id="liveAvatarMYVal">0</span>
                     </div>
                     <div style="text-align:right; margin-top:8px;"><button type="button" onclick="mwLiveAvatarReset()" style="background:rgba(255,255,255,0.1); color:#fff; border:none; padding:6px 14px; border-radius:20px; cursor:pointer;">Reset</button></div>
                 </div>
@@ -2172,6 +2177,11 @@ let configManager = {
                         x: Number(document.getElementById('liveAvatarX')?.value || 0),
                         y: Number(document.getElementById('liveAvatarY')?.value || 0)
                     },
+                    liveAvatarMobile: {
+                        scale: Number(document.getElementById('liveAvatarMScale')?.value || 100),
+                        x: Number(document.getElementById('liveAvatarMX')?.value || 0),
+                        y: Number(document.getElementById('liveAvatarMY')?.value || 0)
+                    },
                     tessVideoUrl: document.getElementById('splashTessVideoUrl')?.value || '',
                     preloaderAudioData: document.getElementById('preloaderAudioUrl')?.value || document.getElementById('preloaderAudioData')?.value || '',
                     tessVideoFit: document.getElementById('tessVideoFit')?.value || 'cover',
@@ -2499,6 +2509,10 @@ document.getElementById('emailSubject').value = emailConfig.emailSubject || '';
     document.getElementById('liveAvatarScale').value = la.scale || 100;
     document.getElementById('liveAvatarX').value = la.x || 0;
     document.getElementById('liveAvatarY').value = la.y || 0;
+    var lm = splash.liveAvatarMobile || {};
+    document.getElementById('liveAvatarMScale').value = lm.scale || 100;
+    document.getElementById('liveAvatarMX').value = lm.x || 0;
+    document.getElementById('liveAvatarMY').value = lm.y || 0;
     mwLiveAvatarLabels();
     
     // Branding
@@ -3844,7 +3858,7 @@ async function exportBridgeOnly() {
         code += '                /* Dropped her down 5px on mobile too */\n';
         code += '                top: 45px !important; \n';
         code += '                left: -2px !important; \n';
-        code += '                transform: translate(calc(5px + var(--mw-live-x, 0px)), var(--mw-live-y, 0px)) scale(var(--mw-live-scale, 1)) !important;\n';
+        code += '                transform: translate(calc(5px + var(--mw-live-mx, 0px)), var(--mw-live-my, 0px)) scale(var(--mw-live-mscale, 1)) !important;\n';
         code += '                zoom: 0.90;\n';
         code += '            }\n';
         code += '        }\n';
@@ -5842,10 +5856,15 @@ code += '\n';
         code += '        // Request mic permission IMMEDIATELY on click — tied directly to the user gesture,\n';
         code += '        // not deferred behind setup delays. Once granted here, later micOn() calls reuse\n';
         code += '        // this permission without prompting again.\n';
+        code += '        // 12-12l: skip the request if the mic is already allowed, and keep the stream open\n';
+        code += '        // until LemonSlice has its own mic (stopping it at once made browsers ask twice).\n';
         code += '        try {\n';
-        code += '            const earlyStream = await navigator.mediaDevices.getUserMedia({ audio: true });\n';
-        code += '            earlyStream.getTracks().forEach(track => track.stop());\n';
-        code += '            console.log("🎤 Mic permission granted immediately on click");\n';
+        code += '            var mwMicState = \'\';\n';
+        code += '            try { mwMicState = (await navigator.permissions.query({ name: \'microphone\' })).state; } catch (pe) {}\n';
+        code += '            if (mwMicState !== \'granted\' && !window.mwEarlyMic) {\n';
+        code += '                window.mwEarlyMic = await navigator.mediaDevices.getUserMedia({ audio: true });\n';
+        code += '            }\n';
+        code += '            console.log("🎤 Mic permission ready (" + (mwMicState || "asked") + ")");\n';
         code += '        } catch (e) {\n';
         code += '            console.warn("⚠️ Mic permission request on click failed or was denied:", e);\n';
         code += '        }\n';
@@ -5871,6 +5890,10 @@ code += '\n';
         code += '                wrap.style.setProperty(\'--mw-live-scale\', String((Number(mwLA.scale) || 100) / 100));\n';
         code += '                wrap.style.setProperty(\'--mw-live-x\', (Number(mwLA.x) || 0) + \'px\');\n';
         code += '                wrap.style.setProperty(\'--mw-live-y\', (Number(mwLA.y) || 0) + \'px\');\n';
+        code += '                var mwLM = window.BotemiaConfig?.modules?.splashScreen?.liveAvatarMobile || {};\n';
+        code += '                wrap.style.setProperty(\'--mw-live-mscale\', String((Number(mwLM.scale) || 100) / 100));\n';
+        code += '                wrap.style.setProperty(\'--mw-live-mx\', (Number(mwLM.x) || 0) + \'px\');\n';
+        code += '                wrap.style.setProperty(\'--mw-live-my\', (Number(mwLM.y) || 0) + \'px\');\n';
         code += '                wrap.appendChild(window.mainWidget);\n';
         code += '                outer.appendChild(wrap);\n';
         code += '\n';
@@ -5947,6 +5970,7 @@ code += '\n';
         code += '                closeBtn.innerHTML = \'✕\';\n';
         code += '                closeBtn.onclick = function(e) {\n';
         code += '                    e.stopPropagation();\n';
+        code += '                    if (window.mwEarlyMic) { window.mwEarlyMic.getTracks().forEach(function (t) { t.stop(); }); window.mwEarlyMic = null; }\n';
         code += '                    console.log("⏹️ Stop button clicked — actually ending the call this time");\n';
         code += '                    try {\n';
         code += '                        window.dailyCallObject?.leave();\n';
@@ -5974,6 +5998,7 @@ code += '\n';
         code += '                    if (window.mainWidget) {\n';
         code += '                        // Start the room first, then send greeting\n';
         code += '                        await window.mainWidget.micOn?.();\n';
+        code += '                        setTimeout(function () { if (window.mwEarlyMic) { window.mwEarlyMic.getTracks().forEach(function (t) { t.stop(); }); window.mwEarlyMic = null; } }, 8000);\n';
         code += '                        await new Promise(resolve => setTimeout(resolve, 2000));\n';
         code += '                        if (typeof window.mainWidget.sendMessage === \'function\') {\n';
         code += '                            var prospectName = localStorage.getItem("prospectName") || "";\n';
@@ -6633,6 +6658,7 @@ function showPhoneSheet(config, delay) {
         <div style="display:flex; gap:6px;">
             <button type="button" class="mw-pv-tab" data-mode="desktop" onclick="mwSetPreviewMode('desktop')" style="border:none; border-radius:20px; padding:6px 12px; cursor:pointer; font-weight:600;">🖥 Computer</button>
             <button type="button" class="mw-pv-tab" data-mode="phone" onclick="mwSetPreviewMode('phone')" style="border:none; border-radius:20px; padding:6px 12px; cursor:pointer; font-weight:600;">📱 Smartphone</button>
+            <button type="button" class="mw-pv-tab" data-mode="live" onclick="mwSetPreviewMode('live')" title="The corner circle while she is talking" style="border:none; border-radius:20px; padding:6px 12px; cursor:pointer; font-weight:600;">🎙 Talking</button>
             <button type="button" onclick="mwClosePreview()" title="Close" style="border:none; background:rgba(255,255,255,0.1); color:#fff; border-radius:50%; width:30px; height:30px; cursor:pointer; font-size:16px;">×</button>
         </div>
     </div>
@@ -6644,6 +6670,7 @@ function showPhoneSheet(config, delay) {
         <button type="button" onclick="mwPvClearBg()" style="background:rgba(255,255,255,0.08); color:#fff; border:none; padding:7px 12px; border-radius:20px; cursor:pointer; font-size:0.8rem;">Remove screenshot</button>
         <button type="button" onclick="mwRenderPreview(true)" style="background:rgba(255,255,255,0.08); color:#fff; border:none; padding:7px 12px; border-radius:20px; cursor:pointer; font-size:0.8rem;">↻ Replay</button>
     </div>
+    <div id="mwPvLiveNote" style="display:none; color:#a0c8ff; font-size:0.75rem; max-width:320px; margin:0 auto; text-align:center;"><div style="display:flex; gap:6px; justify-content:center; margin-bottom:6px;"><button type="button" class="mw-live-sub" data-sub="desktop" onclick="mwSetLiveSub('desktop')" style="border:none; border-radius:16px; padding:5px 12px; cursor:pointer; font-weight:600;">🖥 Computer circle</button><button type="button" class="mw-live-sub" data-sub="phone" onclick="mwSetLiveSub('phone')" style="border:none; border-radius:16px; padding:5px 12px; cursor:pointer; font-weight:600;">📱 Phone circle</button></div>🎙 This is the client's real LemonSlice avatar in the corner circle, as she appears while talking (no conversation is started). Adjust her with the <b>Live Avatar in the Circle</b> sliders in the Persistent Button section.</div>
     <div style="color:#8a94a6; font-size:0.72rem; max-width:300px; margin:0 auto; text-align:center;">Screenshots stay on this computer only. They are not saved to the client or put in the bridge.</div>
 </div>
 <script>
@@ -6802,6 +6829,7 @@ function mwSetPreviewMode(mode) {
         b.style.color = on ? '#0a0f1e' : '#fff';
     });
     document.getElementById('mwPvBgLabel').textContent = mode === 'phone' ? '📷 Phone screenshot' : '📷 Website screenshot';
+    var note = document.getElementById('mwPvLiveNote'); if (note) note.style.display = mode === 'live' ? 'block' : 'none';
     mwRenderPreview(true);
 }
 function mwPvSetBg(input) {
@@ -6818,15 +6846,16 @@ function mwPvSetBg(input) {
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         var data = c.toDataURL('image/jpeg', 0.82);
         URL.revokeObjectURL(img.src);
-        mwPv.bg[mwPv.mode] = data;
-        try { localStorage.setItem('mwPvBg_' + mwPv.mode, data); } catch (e) { /* too big to remember; still shown now */ }
+        mwPv.bg[mwPvKey()] = data;
+        try { localStorage.setItem('mwPvBg_' + mwPvKey(), data); } catch (e) { /* too big to remember; still shown now */ }
         mwRenderPreview(true);
     };
     img.src = URL.createObjectURL(file);
 }
+function mwPvKey() { return mwPv.mode === 'phone' ? 'phone' : 'desktop'; }
 function mwPvClearBg() {
-    mwPv.bg[mwPv.mode] = '';
-    try { localStorage.removeItem('mwPvBg_' + mwPv.mode); } catch (e) {}
+    mwPv.bg[mwPvKey()] = '';
+    try { localStorage.removeItem('mwPvBg_' + mwPvKey()); } catch (e) {}
     mwRenderPreview(true);
 }
 
@@ -6835,6 +6864,7 @@ function mwPreviewConfig() {
     try { s = (window.configManager.getCurrentConfig().modules || {}).splashScreen || {}; } catch (e) { s = {}; }
     var adj = mwVideoAdjustValues();
     s.tessVideoZoom = adj.tessVideoZoom; s.tessVideoPosX = adj.tessVideoPosX; s.tessVideoPosY = adj.tessVideoPosY;
+    try { s.agentId = s.agentId || window.configManager.getCurrentConfig().agentId || ''; } catch (e) {}
     return s;
 }
 
@@ -6849,10 +6879,10 @@ function mwRenderPreview(replay) {
 function mwDoRender(replay) {
     var cfg = mwPreviewConfig();
     var mode = mwPv.mode;
-    var vw = mode === 'phone' ? 390 : 900, vh = mode === 'phone' ? 844 : 920;
+    var vw = mode === 'phone' ? 390 : mode === 'live' ? 520 : 900, vh = mode === 'phone' ? 844 : mode === 'live' ? 420 : 920;
     // 12-12d: shrink to fit the screen height so the bottom is never cut off
     var room = Math.max(300, window.innerHeight - 250);
-    var scale = Math.min(mode === 'phone' ? 0.62 : 0.56, room / vh);
+    var scale = Math.min(mode === 'phone' ? 0.62 : mode === 'live' ? 0.8 : 0.56, room / vh);
     var wrap = document.getElementById('mwPvWrap');
     var fr = document.getElementById('mwPvFrame');
     wrap.style.width = Math.round(vw * scale) + 'px';
@@ -6862,7 +6892,7 @@ function mwDoRender(replay) {
     wrap.style.border = mode === 'phone' ? '6px solid #222' : '1px solid rgba(255,255,255,0.15)';
     fr.style.width = vw + 'px'; fr.style.height = vh + 'px';
     fr.style.transform = 'scale(' + scale + ')';
-    fr.srcdoc = mwPreviewDoc(mode, cfg, mwPv.bg[mode] || '', replay);
+    fr.srcdoc = mode === 'live' ? mwLiveDoc(cfg, mwPv.bg.desktop || '') : mwPreviewDoc(mode, cfg, mwPv.bg[mode] || '', replay);
 }
 
 function mwPreviewDoc(mode, cfg, bg, replay) {
@@ -7188,13 +7218,94 @@ function mwLiveAvatarLabels() {
     s('liveAvatarScaleVal', (g('liveAvatarScale') || 100) + '%');
     s('liveAvatarXVal', g('liveAvatarX'));
     s('liveAvatarYVal', g('liveAvatarY'));
+    s('liveAvatarMScaleVal', (g('liveAvatarMScale') || 100) + '%');
+    s('liveAvatarMXVal', g('liveAvatarMX'));
+    s('liveAvatarMYVal', g('liveAvatarMY'));
+    try {
+        var frm = document.getElementById('mwPvFrame');
+        var wm = frm && frm.contentDocument && frm.contentDocument.getElementById('mw-phone-wrap');
+        if (wm) {
+            wm.style.setProperty('--mw-live-mscale', String((g('liveAvatarMScale') || 100) / 100));
+            wm.style.setProperty('--mw-live-mx', g('liveAvatarMX') + 'px');
+            wm.style.setProperty('--mw-live-my', g('liveAvatarMY') + 'px');
+        }
+    } catch (e) {}
+    try {
+        var fr = document.getElementById('mwPvFrame');
+        var w = fr && fr.contentDocument && fr.contentDocument.getElementById('main-widget-circle-wrap');
+        if (w) {
+            w.style.setProperty('--mw-live-scale', String((g('liveAvatarScale') || 100) / 100));
+            w.style.setProperty('--mw-live-x', g('liveAvatarX') + 'px');
+            w.style.setProperty('--mw-live-y', g('liveAvatarY') + 'px');
+        }
+    } catch (e) {}
 }
 function mwLiveAvatarReset() {
     document.getElementById('liveAvatarScale').value = 100;
     document.getElementById('liveAvatarX').value = 0;
     document.getElementById('liveAvatarY').value = 0;
+    document.getElementById('liveAvatarMScale').value = 100;
+    document.getElementById('liveAvatarMX').value = 0;
+    document.getElementById('liveAvatarMY').value = 0;
     mwLiveAvatarLabels();
 }
+
+
+// ===== 12-12k: "Talking" preview: the real LemonSlice avatar (idle clip, no session) in the corner circle =====
+function mwLiveDoc(cfg, bg) {
+    var la = cfg.liveAvatar || {};
+    var sc = (Number((document.getElementById('liveAvatarScale') || {}).value) || Number(la.scale) || 100) / 100;
+    var lx = Number((document.getElementById('liveAvatarX') || {}).value || la.x || 0);
+    var ly = Number((document.getElementById('liveAvatarY') || {}).value || la.y || 0);
+    var agent = String(cfg.agentId || '').replace(/[^A-Za-z0-9_\-]/g, '');
+    var gv = function (id, d) { var el = document.getElementById(id); return el ? Number(el.value) : d; };
+    var msc = (gv('liveAvatarMScale', 100) || 100) / 100, mx = gv('liveAvatarMX', 0), my = gv('liveAvatarMY', 0);
+    var phone = mwPv.liveSub === 'phone';
+    var css = 'html,body{margin:0;height:100%;overflow:hidden;font-family:Arial,sans-serif}'
+        + 'body{background:#eef1f5 ' + (bg ? 'url(' + bg + ')' : '') + ' right bottom/cover no-repeat}'
+        + '#main-widget-outer{position:fixed;bottom:20px;right:20px;width:220px;height:220px}'
+        + '#main-widget-circle-wrap{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#000;border:3px solid rgba(248,196,0,.85);'
+        + 'box-shadow:0 0 0 6px rgba(248,196,0,.12),0 10px 30px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}'
+        + '#main-widget-close-btn{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;background:#0a1a2f;border:2px solid #f8c400;color:#f8c400;'
+        + 'display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;z-index:5}'
+        + '#main-widget-circle-wrap lemon-slice-widget{position:absolute !important;top:17px !important;left:-2px !important;'
+        + 'transform:translate(calc(-5px + var(--mw-live-x,0px)),var(--mw-live-y,0px)) scale(var(--mw-live-scale,1)) !important;transform-origin:50% 25% !important;'
+        + 'width:275px !important;height:400px !important;max-width:none !important;max-height:none !important;zoom:.95 !important}'
+        + '#msg{position:fixed;left:16px;top:16px;right:260px;color:#555;font-size:14px;line-height:1.4;background:rgba(255,255,255,.85);padding:10px 12px;border-radius:10px}'
+        + '.cap{position:fixed;font-size:13px;font-weight:700;color:#fff;background:rgba(0,0,0,.65);padding:4px 10px;border-radius:12px}'
+        + '#mw-phone-outer{position:fixed;bottom:20px;right:20px;width:120px;height:120px}'
+        + '#mw-phone-wrap{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#000;border:3px solid rgba(248,196,0,.85);box-shadow:0 0 0 6px rgba(248,196,0,.12),0 10px 30px rgba(0,0,0,.5)}'
+        + '#mw-phone-wrap lemon-slice-widget{position:absolute !important;top:45px !important;left:-2px !important;width:160px !important;height:240px !important;max-width:none !important;max-height:none !important;zoom:.95 !important;'
+        + 'transform:translate(calc(5px + var(--mw-live-mx,0px)),var(--mw-live-my,0px)) scale(var(--mw-live-mscale,1)) !important;transform-origin:50% 25% !important}';
+    var body = agent
+        ? '<div id="main-widget-outer"><div id="main-widget-circle-wrap" style="--mw-live-scale:' + sc + ';--mw-live-x:' + lx + 'px;--mw-live-y:' + ly + 'px"></div><div id="main-widget-close-btn">\u00D7</div></div>'
+          .replace('id="main-widget-outer"', phone ? 'id="main-widget-outer" style="display:none"' : 'id="main-widget-outer"')
+          + (phone ? '<div id="mw-phone-outer"><div id="mw-phone-wrap" style="--mw-live-mscale:' + msc + ';--mw-live-mx:' + mx + 'px;--mw-live-my:' + my + 'px"></div></div>' : '')
+          + '<div class="cap" style="bottom:' + (phone ? '160px;right:30px' : '250px;right:60px') + '">' + (phone ? '📱 Phone circle (actual size)' : '🖥 Computer circle (actual size)') + '</div>'
+          + (bg ? '' : '<div id="msg">Upload a computer screenshot of the client\'s website to see her over their real page.</div>')
+          + '<script type="module" src="https://unpkg.com/@lemonsliceai/lemon-slice-widget"><\/script>'
+          + '<script>var w=document.createElement("lemon-slice-widget");w.setAttribute("agent-id","' + agent + '");w.setAttribute("initial-state","minimized");'
+          + 'w.setAttribute("custom-minimized-width","275");w.setAttribute("custom-minimized-height","400");w.setAttribute("hide-ui","true");'
+          + (phone ? '' : 'document.getElementById("main-widget-circle-wrap").appendChild(w);')
+          + (phone ? 'var p=document.createElement("lemon-slice-widget");p.setAttribute("agent-id","' + agent + '");p.setAttribute("initial-state","minimized");'
+          + 'p.setAttribute("custom-minimized-width","160");p.setAttribute("custom-minimized-height","240");p.setAttribute("hide-ui","true");'
+          + 'document.getElementById("mw-phone-wrap").appendChild(p);' : '') + '<\/script>'
+        : '<div id="msg" style="right:16px">Enter the client\'s LemonSlice Agent ID first.</div>';
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + css + '</style></head><body>' + body + '</body></html>';
+}
+
+
+// 12-12l: the LemonSlice widget allows one avatar per page, so the Talking tab shows one circle at a time
+function mwSetLiveSub(sub) {
+    mwPv.liveSub = sub;
+    document.querySelectorAll('.mw-live-sub').forEach(function (b) {
+        var on = b.getAttribute('data-sub') === sub;
+        b.style.background = on ? '#f8c400' : 'rgba(255,255,255,0.1)';
+        b.style.color = on ? '#0a0f1e' : '#fff';
+    });
+    if (mwPv.mode === 'live') mwRenderPreview(true);
+}
+document.addEventListener('DOMContentLoaded', function () { mwSetLiveSub(mwPv.liveSub || 'desktop'); });
 
 // Re-render when any splash / panel / video setting changes.
 document.addEventListener('input', mwPvWatch, true);
