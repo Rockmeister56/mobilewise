@@ -955,6 +955,7 @@
             <option value="mortgage">Mortgage / Home Lending</option>
             <option value="legal">Legal / Personal Injury</option>
             <option value="taxres">Tax Resolution</option>
+            <option value="realestate">Real Estate / Realtor</option>
         </select>
         <p style="color: #aaa; font-size:0.8rem; margin-top:5px;">
             <i class="fas fa-info-circle"></i> Fills the field below with ready-made phrases for that industry — still fully editable after loading.
@@ -3286,10 +3287,12 @@ document.addEventListener('DOMContentLoaded', function() {
             const presets = {
                 mortgage: "Get Pre-Qualified Today, Check Today's Rates, Refinance Options, First-Time Buyer Programs, Fast Pre-Approval",
                 legal: "Free Case Evaluation, No Fee Unless We Win, 24/7 Injury Hotline, Talk to an Attorney Now, Know Your Rights",
-                taxres: "Stop Wage Garnishment, Free Tax Consultation, Settle Your IRS Debt, Release a Tax Lien, Talk to a Specialist Now"
+                taxres: "Stop Wage Garnishment, Free Tax Consultation, Settle Your IRS Debt, Release a Tax Lien, Talk to a Specialist Now",
+                realestate: "What's My Home Worth?, Free Home Valuation, Buying a Home, Selling Your Home, First-Time Buyers, Schedule a Showing, Open Houses This Weekend, New Listings, Relocating Here, Investment Properties, Luxury Homes, New Construction, Downsizing & 55+ Communities, Rentals & Property Management, Get Pre-Approved"
             };
             if (presets[preset]) {
                 document.getElementById('splashTickerKeywords').value = presets[preset];
+                document.getElementById('splashTickerKeywords').dispatchEvent(new Event('input', { bubbles: true }));
             }
         }
 
