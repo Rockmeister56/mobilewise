@@ -751,18 +751,13 @@
             </label>
         </div>
 
-       <!-- Simple Preview -->
-<div style="background: linear-gradient(145deg, #0f1a2f, #1e3a5a); border-radius: 20px; padding: 30px; margin-bottom: 25px; border: 2px solid #f8c400; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-    <div style="color: rgba(255,255,255,0.6); font-size: 0.9rem; margin-bottom: 5px; letter-spacing: 1px;">LIVE PREVIEW</div>
-    <div style="color: white; font-size: 1.8rem; font-weight: 600; margin-bottom: 5px;" id="previewTopText">✨ Meet Tess 🤗</div>
-    <div style="color: #f8c400; font-size: 1.2rem; margin-bottom: 20px;" id="previewSubText">Your Personal AI Web Guide</div>
-    <div style="width: 100px; height: 100px; background: rgba(255,255,255,0.2); border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; border: 3px solid #f8c400;">
-        <i class="fas fa-user-circle" style="font-size: 60px; color: #f8c400;"></i>
+       <!-- 12-12b: Live preview (floating panel) -->
+<div style="background: linear-gradient(145deg, #0f1a2f, #1e3a5a); border-radius: 16px; padding: 18px 20px; margin-bottom: 25px; border: 2px solid #f8c400; display:flex; align-items:center; justify-content:space-between; gap:15px; flex-wrap:wrap;">
+    <div style="color: rgba(255,255,255,0.85); font-size: 0.9rem; flex:1; min-width:220px;">
+        <div style="color:#f8c400; font-weight:700; letter-spacing:1px; margin-bottom:4px;">LIVE PREVIEW</div>
+        See the launch screen on a computer and the slide-up panel on a phone, updating as you change colors, text and Tess's video. You can put a screenshot of the client's website behind it.
     </div>
-    <div style="display: flex; gap: 15px; justify-content: center; margin-top: 15px;">
-        <div style="background: #f8c400; color: #0a0f1e; padding: 12px 24px; border-radius: 40px; font-weight: bold;" id="previewPrimary">Get AI help with Tess</div>
-        <div style="background: #444; color: white; padding: 12px 24px; border-radius: 40px; font-weight: bold;" id="previewSecondary">Just Browsing</div>
-    </div>
+    <button type="button" onclick="mwOpenPreview()" style="background:#f8c400; color:#0a0f1e; border:none; padding:12px 22px; border-radius:40px; font-weight:700; cursor:pointer; font-size:15px;">👁 Open Live Preview</button>
 </div>
 
         <!-- AGENT ID SECTION (follows client selection) -->
@@ -788,8 +783,8 @@
 </div>
 
         <div style="display: grid; gap: 20px;">
-            <!-- Headlines -->
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <!-- Headlines (12-12b: hidden, never used by the bridge; Title / Subtitle are the real ones) -->
+            <div style="display: none; grid-template-columns: 1fr 1fr; gap: 20px;">
                 <div class="field">
                     <label><i class="fas fa-heading"></i> Top Headline</label>
                     <input type="text" id="splashTopText" value="Meet Tess" placeholder="e.g., Meet Tess" oninput="updateSplashPreview()">
@@ -810,6 +805,15 @@
         <label><i class="fas fa-link"></i> Video URL (Supabase CDN or direct link)</label>
         <input type="text" id="splashTessVideoUrl" placeholder="https://your-storage.supabase.co/.../tess-loop.mp4" value="" style="width: 100%; padding: 10px;">
         <p style="color: #aaa; font-size:0.8rem; margin-top:5px;">MP4 video loop recommended: 180×180, muted, 3-5 seconds</p>
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:10px;">
+            <label style="background:#f8c400; color:#0a0f1e; padding:10px 18px; border-radius:40px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:8px;">
+                <i class="fas fa-upload"></i> Upload video from computer
+                <input type="file" id="tessVideoFile" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" style="display:none;" onchange="mwUploadTessVideo(this)">
+            </label>
+            <span id="tessVideoUploadStatus" style="font-size:0.85rem; color:#a0c8ff;"></span>
+        </div>
+        <div id="tessVideoUploadBar" style="display:none; height:8px; background:rgba(255,255,255,0.1); border-radius:4px; margin-top:8px; overflow:hidden;"><div id="tessVideoUploadFill" style="height:100%; width:0%; background:#f8c400; transition:width .2s;"></div></div>
+        <p style="color: #aaa; font-size:0.75rem; margin-top:6px;">Uploads to your MobileWise Supabase storage and fills in the link above for you. Pick the client first.</p>
     </div>
     
     <!-- Video Fit Option -->
@@ -825,6 +829,20 @@
         <p style="color: #aaa; font-size:0.75rem; margin-top:5px;">
             <i class="fas fa-info-circle"></i> "Cover" is recommended for circular buttons
         </p>
+    </div>
+
+    <!-- 12-12b: position + size of Tess inside the circle -->
+    <div style="background: rgba(0,0,0,0.25); border-radius: 12px; padding: 15px; margin-bottom: 20px;">
+        <label style="color: #a0c8ff; font-size: 0.85rem; display: block; margin-bottom: 10px;"><i class="fas fa-arrows-alt"></i> Position &amp; Size of Tess in the Circle</label>
+        <div style="display:grid; grid-template-columns: 130px 1fr 80px; gap:8px 12px; align-items:center; color:#ddd; font-size:0.85rem;">
+            <span>Size (zoom)</span><input type="range" id="tessVideoZoom" min="100" max="250" step="1" value="100" oninput="mwVideoAdjustChanged()"><span id="tessVideoZoomVal">100%</span>
+            <span>Left / Right</span><input type="range" id="tessVideoPosX" min="-50" max="50" step="1" value="0" oninput="mwVideoAdjustChanged()"><span id="tessVideoPosXVal">center</span>
+            <span>Up / Down</span><input type="range" id="tessVideoPosY" min="-50" max="50" step="1" value="0" oninput="mwVideoAdjustChanged()"><span id="tessVideoPosYVal">center</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:10px;">
+            <p style="color:#aaa; font-size:0.75rem; margin:0;"><i class="fas fa-info-circle"></i> Zoom in first, then slide to center her face. Applies to the launch screen, the phone panel and the corner button.</p>
+            <button type="button" onclick="mwVideoAdjustReset()" style="background:rgba(255,255,255,0.1); color:#fff; border:none; padding:6px 14px; border-radius:20px; cursor:pointer; white-space:nowrap;">Reset</button>
+        </div>
     </div>
     
     <!-- Larger Preview Area with Button -->
@@ -1754,7 +1772,7 @@ function previewVideoUrl() {
         const isVideoFormat = url.match(/\.(mp4|webm|mov|gif)(\?|$)/i) || url.includes('supabase.co');
         
         if (isVideoFormat) {
-            preview.innerHTML = `<video src="${url}" style="width:100%; height:100%; object-fit:${fit};" muted autoplay loop playsinline></video>`;
+            preview.innerHTML = `<video src="${url}" style="width:100%; height:100%; object-fit:${fit}; transform:${mwVideoXform(mwVideoAdjustValues())};" muted autoplay loop playsinline></video>`;
             console.log('✅ Video preview loaded with fit:', fit);
         } else {
             preview.innerHTML = '<i class="fas fa-video" style="color: #f8c400; font-size: 60px;"></i>';
@@ -2081,6 +2099,9 @@ let configManager = {
                     tessVideoUrl: document.getElementById('splashTessVideoUrl')?.value || '',
                     preloaderAudioData: document.getElementById('preloaderAudioUrl')?.value || document.getElementById('preloaderAudioData')?.value || '',
                     tessVideoFit: document.getElementById('tessVideoFit')?.value || 'cover',
+                    tessVideoZoom: Number(document.getElementById('tessVideoZoom')?.value || 100),
+                    tessVideoPosX: Number(document.getElementById('tessVideoPosX')?.value || 0),
+                    tessVideoPosY: Number(document.getElementById('tessVideoPosY')?.value || 0),
                     tickerKeywords: document.getElementById('splashTickerKeywords')?.value || '',
                     gradientCenter: document.getElementById('splashGradientCenter')?.value || '#1e4a8a',
                     gradientOuter: document.getElementById('splashGradientOuter')?.value || '#0a1a2f',
@@ -2099,8 +2120,8 @@ let configManager = {
                     },
                     secondaryButton: {
                         text: document.getElementById('splashSecondaryText')?.value || 'Just Browsing',
-                        gradientTop: document.getElementById('splashSecondaryTop')?.value || '#3a4050',
-                        gradientBottom: document.getElementById('splashSecondaryBottom')?.value || '#2a2f3f',
+                        gradientTop: document.getElementById('splashSecondaryColor')?.value || '#3a4050',
+                        gradientBottom: mwShade(document.getElementById('splashSecondaryColor')?.value, -28) || '#2a2f3f',
                         hoverTop: document.getElementById('splashSecondaryHoverTop')?.value || '#4a5060',
                         hoverBottom: document.getElementById('splashSecondaryHoverBottom')?.value || '#3a4050',
                         textColor: document.getElementById('splashSecondaryTextColor')?.value || '#ffffff'
@@ -2336,6 +2357,7 @@ populateClientSelect() {
         document.getElementById('preloaderAudioPreview').innerHTML = '<audio controls style="width:100%;height:36px;"><source src="' + savedAudio + '"></audio>';
     }
     document.getElementById('tessVideoFit').value = splash.tessVideoFit || 'cover';
+    mwVideoAdjustLoad(splash);
     document.getElementById('splashTickerKeywords').value = splash.tickerKeywords || '';
     document.getElementById('splashGradientCenter').value = splash.gradientCenter || '#1e4a8a';
     document.getElementById('splashGradientOuter').value = splash.gradientOuter || '#0a1a2f';
@@ -3209,22 +3231,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // ===== SPLASH SCREEN PREVIEW FUNCTIONS =====
         function updateSplashPreview() {
-            const topText = document.getElementById('splashTopText')?.value || 'Meet Tess';
-            const subText = document.getElementById('splashSubText')?.value || 'Your Personal AI Web Guide';
-            const primaryText = document.getElementById('splashPrimaryText')?.value || 'Get AI help with Tess';
-            const secondaryText = document.getElementById('splashSecondaryText')?.value || 'Just Browsing';
-            const primaryColor = document.getElementById('splashPrimaryColor')?.value || '#f8c400';
-            const secondaryColor = document.getElementById('splashSecondaryColor')?.value || '#555555';
-            
-            document.getElementById('previewTopText').textContent = topText;
-            document.getElementById('previewSubText').textContent = subText;
-            document.getElementById('previewPrimary').textContent = primaryText;
-            document.getElementById('previewSecondary').textContent = secondaryText;
-            
-            document.getElementById('previewPrimary').style.background = primaryColor;
-            document.getElementById('previewPrimary').style.color = '#0a0f1e';
-            document.getElementById('previewSecondary').style.background = secondaryColor;
-            document.getElementById('previewSecondary').style.color = 'white';
+            // 12-12b: the floating live preview replaces the old static preview
+            if (typeof mwRenderPreview === 'function') mwRenderPreview(false);
         }
 
         function previewDeploymentPackage() {
@@ -3641,7 +3649,7 @@ async function exportBridgeOnly() {
         code += '            max-width: none !important;\n';
         code += '            max-height: none !important;\n';
         code += '        }\n';
-        code += '        .splash-service-line { color: #ffffff !important; font-size: 14px !important; margin-top: 10px !important; margin-bottom: 8px !important; } .splash-navy { background: linear-gradient(180deg, #1e4a8a 0%, #0a1a2f 75%, transparent 100%) !important; padding-bottom: 0px !important; } .ticker-container { position: relative !important; z-index: 2 !important; margin-bottom: 15px !important; }\n';
+        code += '        .splash-service-line { color: #ffffff !important; font-size: 14px !important; margin-top: 10px !important; margin-bottom: 8px !important; } .splash-navy { background: linear-gradient(180deg, var(--grad-center, #1e4a8a) 0%, var(--grad-outer, #0a1a2f) 75%, transparent 100%) !important; padding-bottom: 0px !important; } .ticker-container { position: relative !important; z-index: 2 !important; margin-bottom: 15px !important; }\n';
         code += '        .button-group { background: transparent !important; padding: 0px 20px 20px 20px !important; margin: 0 !important; display: flex; flex-direction: column; align-items: center; gap: 10px !important; }\n';
         code += '        .primary-btn { padding: 14px 15px !important; border-radius: 8px !important; border: none !important; font-size: 16px !important; font-weight: 700 !important; cursor: pointer; width: 95% !important; max-width: 320px !important; box-shadow: 0 4px 15px rgba(0,0,0,0.5) !important; transition: transform 0.2s ease !important; } .primary-btn:hover { transform: scale(1.03) !important; }\n';
         code += '        .secondary-btn { padding: 12px 15px !important; border-radius: 8px !important; border: none !important; font-size: 14px !important; font-weight: 600 !important; cursor: pointer; width: 95% !important; max-width: 320px !important; transition: transform 0.2s ease !important; } .secondary-btn:hover { transform: scale(1.03) !important; filter: brightness(1.1) !important; }\n';
@@ -5571,6 +5579,7 @@ code += '\n';
         // ===== 12-11o: PHONE SLIDE-UP PANEL (functions defined at the end of this page) =====
         code += '    // ===== PHONE SLIDE-UP PANEL (12-11o) =====\n';
         code += '    ' + mwIsPhone.toString() + '\n';
+        code += '    ' + mwVideoXform.toString() + '\n';
         code += '    ' + showPhoneSheet.toString() + '\n\n';
 
         // ===== SHOW SPLASH FUNCTION =====
@@ -5593,6 +5602,8 @@ code += '\n';
         code += '            z-index: 99999;\n';
         code += '        `;\n';
         code += '\n';
+        code += '        overlay.style.setProperty(\'--grad-center\', config.gradientCenter || \'#1e4a8a\');\n';
+        code += '        overlay.style.setProperty(\'--grad-outer\', config.gradientOuter || \'#0a1a2f\');\n';
         code += '        trackEvent(\'splash_view\');\n';
         code += '        const page = document.createElement(\'div\');\n';
         code += '        page.className = \'splash-page\';\n';
@@ -5640,7 +5651,9 @@ code += '\n';
         code += '            splashVid.loop = true;\n';
         code += '            splashVid.playsInline = true;\n';
         code += '            splashVid.setAttribute(\'playsinline\', \'\');\n';
-        code += '            splashVid.style.cssText = \'width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;\';\n';
+        code += '            splashVid.style.cssText = \'width:100%;height:100%;position:absolute;top:0;left:0;\';\n';
+        code += '            splashVid.style.objectFit = config.tessVideoFit || \'cover\';\n';
+        code += '            splashVid.style.transform = mwVideoXform(config);\n';
         code += '            container.appendChild(splashVid);\n';
         code += '        }\n';
         code += '        container.appendChild(document.getElementById(\'splash-preloader\')); // ensure preloader stays on top, last in DOM order\n';
@@ -5908,6 +5921,7 @@ code += '\n';
         code += '            video.autoplay = true; video.loop = true; video.muted = true; video.playsInline = true;\n';
         code += '            const videoFit = config?.tessVideoFit || \'cover\';\n';
         code += '            video.style.cssText = `object-fit: ${videoFit}; border: none; pointer-events: none;`;\n';
+        code += '            video.style.transform = mwVideoXform(config);\n';
         code += '            avatarBtn.appendChild(video);\n';
         code += '            \n';
         code += '            const textOverlay = document.createElement(\'div\');\n';
@@ -6376,7 +6390,7 @@ function mwIsPhone() {
     } catch (e) {}
     return false;
 }
-function showPhoneSheet(config) {
+function showPhoneSheet(config, delay) {
     var ms = config.mobileSheet || {};
     var top = ms.gradientTop || config.gradientCenter || '#1e4a8a';
     var bottom = ms.gradientBottom || config.gradientOuter || '#0a1a2f';
@@ -6431,6 +6445,7 @@ function showPhoneSheet(config) {
         v.src = config.tessVideoUrl; v.autoplay = true; v.muted = true; v.loop = true; v.playsInline = true;
         v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
         v.style.objectFit = config.tessVideoFit || 'cover';
+        v.style.transform = mwVideoXform(config);
         av.appendChild(v);
     } else if (config.branding && config.branding.logo) {
         var im = document.createElement('img'); im.src = config.branding.logo; im.alt = ''; im.style.objectFit = 'contain';
@@ -6475,8 +6490,317 @@ function showPhoneSheet(config) {
 
     document.body.appendChild(sheet);
     try { trackEvent('splash_view', { layout: 'phone_sheet' }); } catch (e) {}
-    setTimeout(function () { sheet.classList.add('mw-open'); }, 1500);
+    setTimeout(function () { sheet.classList.add('mw-open'); }, delay == null ? 1500 : delay);
 }
+</script>
+
+<!-- 12-12b: floating live preview panel -->
+<div id="mwPvPanel" style="display:none; position:fixed; top:70px; right:18px; z-index:9000; flex-direction:column; gap:10px; background:#0a0f1e; border:2px solid #f8c400; border-radius:16px; padding:12px; box-shadow:0 20px 60px rgba(0,0,0,0.7); max-height:calc(100vh - 90px); overflow:auto;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <div style="color:#f8c400; font-weight:700; letter-spacing:1px; font-size:0.85rem;">LIVE PREVIEW</div>
+        <div style="display:flex; gap:6px;">
+            <button type="button" class="mw-pv-tab" data-mode="desktop" onclick="mwSetPreviewMode('desktop')" style="border:none; border-radius:20px; padding:6px 12px; cursor:pointer; font-weight:600;">🖥 Computer</button>
+            <button type="button" class="mw-pv-tab" data-mode="phone" onclick="mwSetPreviewMode('phone')" style="border:none; border-radius:20px; padding:6px 12px; cursor:pointer; font-weight:600;">📱 Smartphone</button>
+            <button type="button" onclick="mwClosePreview()" title="Close" style="border:none; background:rgba(255,255,255,0.1); color:#fff; border-radius:50%; width:30px; height:30px; cursor:pointer; font-size:16px;">×</button>
+        </div>
+    </div>
+    <div id="mwPvWrap" style="position:relative; overflow:hidden; margin:0 auto; background:#000;">
+        <iframe id="mwPvFrame" title="Live preview" style="position:absolute; top:0; left:0; border:0; transform-origin:0 0; background:#fff;"></iframe>
+    </div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center;">
+        <label style="background:rgba(255,255,255,0.08); color:#fff; padding:7px 12px; border-radius:20px; cursor:pointer; font-size:0.8rem;"><span id="mwPvBgLabel">📷 Website screenshot</span><input type="file" accept="image/*" onchange="mwPvSetBg(this)" style="display:none;"></label>
+        <button type="button" onclick="mwPvClearBg()" style="background:rgba(255,255,255,0.08); color:#fff; border:none; padding:7px 12px; border-radius:20px; cursor:pointer; font-size:0.8rem;">Remove screenshot</button>
+        <button type="button" onclick="mwRenderPreview(true)" style="background:rgba(255,255,255,0.08); color:#fff; border:none; padding:7px 12px; border-radius:20px; cursor:pointer; font-size:0.8rem;">↻ Replay</button>
+    </div>
+    <div style="color:#8a94a6; font-size:0.72rem; max-width:300px; margin:0 auto; text-align:center;">Screenshots stay on this computer only. They are not saved to the client or put in the bridge.</div>
+</div>
+<script>
+// ===== 12-12b: Tess video position/size, video uploader, live preview =====
+
+// Size + position of Tess's video inside her circle. Shared by the dashboard and the bridge.
+function mwVideoXform(config) {
+    var z = (Number(config && config.tessVideoZoom) || 100) / 100;
+    var x = Number(config && config.tessVideoPosX) || 0;
+    var y = Number(config && config.tessVideoPosY) || 0;
+    return (x || y || z !== 1) ? 'translate(' + x + '%,' + y + '%) scale(' + z + ')' : '';
+}
+
+// Darker shade of a #rrggbb color (used for the Just Browsing gradient).
+function mwShade(hex, pct) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return '';
+    var n = parseInt(m[1], 16), f = 1 + pct / 100;
+    var c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(v * f))); });
+    return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+}
+
+// ---------- Position / size sliders ----------
+function mwVideoAdjustValues() {
+    return {
+        tessVideoZoom: Number((document.getElementById('tessVideoZoom') || {}).value || 100),
+        tessVideoPosX: Number((document.getElementById('tessVideoPosX') || {}).value || 0),
+        tessVideoPosY: Number((document.getElementById('tessVideoPosY') || {}).value || 0)
+    };
+}
+function mwVideoAdjustChanged() {
+    var v = mwVideoAdjustValues();
+    var set = function (id, t) { var el = document.getElementById(id); if (el) el.textContent = t; };
+    set('tessVideoZoomVal', v.tessVideoZoom + '%');
+    set('tessVideoPosXVal', v.tessVideoPosX > 0 ? 'right ' + v.tessVideoPosX : v.tessVideoPosX < 0 ? 'left ' + (-v.tessVideoPosX) : 'center');
+    set('tessVideoPosYVal', v.tessVideoPosY > 0 ? 'down ' + v.tessVideoPosY : v.tessVideoPosY < 0 ? 'up ' + (-v.tessVideoPosY) : 'center');
+    var xf = mwVideoXform(v);
+    var pv = document.querySelector('#simpleVideoPreview video');
+    if (pv) pv.style.transform = xf;
+    // Live preview: move the video without reloading the whole preview.
+    var fr = document.getElementById('mwPvFrame');
+    try {
+        if (fr && fr.contentDocument) fr.contentDocument.querySelectorAll('.mw-tess-video').forEach(function (el) { el.style.transform = xf; });
+    } catch (e) {}
+}
+function mwVideoAdjustReset() {
+    document.getElementById('tessVideoZoom').value = 100;
+    document.getElementById('tessVideoPosX').value = 0;
+    document.getElementById('tessVideoPosY').value = 0;
+    mwVideoAdjustChanged();
+}
+function mwVideoAdjustLoad(splash) {
+    splash = splash || {};
+    document.getElementById('tessVideoZoom').value = splash.tessVideoZoom || 100;
+    document.getElementById('tessVideoPosX').value = splash.tessVideoPosX || 0;
+    document.getElementById('tessVideoPosY').value = splash.tessVideoPosY || 0;
+    mwVideoAdjustChanged();
+}
+
+// ---------- Video uploader (Supabase Storage, bucket "splash-screens") ----------
+var MW_SB_URL = 'https://fcgbusobfdwnpoqyuzoe.supabase.co';
+var MW_SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZjZ2J1c29iZmR3bnBvcXl1em9lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAzNDA2MjMsImV4cCI6MjA4NTkxNjYyM30.FHEZnxuGHSn_Z3gw9d_Txtfz5Jn55J6qonl8rnA3gPk';
+var MW_VIDEO_BUCKET = 'splash-screens';
+
+function mwUploadTessVideo(input) {
+    var file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    var status = document.getElementById('tessVideoUploadStatus');
+    var bar = document.getElementById('tessVideoUploadBar');
+    var fill = document.getElementById('tessVideoUploadFill');
+    var say = function (html, color) { status.innerHTML = html; status.style.color = color || '#a0c8ff'; };
+
+    var clientId = (document.getElementById('clientId') || {}).value || '';
+    if (!clientId) { say('⚠️ Pick or create a client first, then upload.', '#ffb347'); return; }
+    if (!/^video\//.test(file.type) && !/\.(mp4|webm|mov)$/i.test(file.name)) { say('⚠️ That is not a video file. Use an MP4.', '#ffb347'); return; }
+    if (file.size > 50 * 1024 * 1024) { say('⚠️ That video is ' + Math.round(file.size / 1048576) + ' MB. Keep it under 50 MB (a 3–5 second loop is usually under 3 MB).', '#ffb347'); return; }
+
+    var safe = file.name.toLowerCase().replace(/[^a-z0-9.\-_]+/g, '-').replace(/-+/g, '-');
+    var safeClient = clientId.toLowerCase().replace(/[^a-z0-9\-_]+/g, '-');
+    var path = 'uploads/' + safeClient + '/' + Date.now() + '-' + safe;
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', MW_SB_URL + '/storage/v1/object/' + MW_VIDEO_BUCKET + '/' + path);
+    xhr.setRequestHeader('Authorization', 'Bearer ' + MW_SB_ANON);
+    xhr.setRequestHeader('apikey', MW_SB_ANON);
+    xhr.setRequestHeader('Content-Type', file.type || 'video/mp4');
+    xhr.setRequestHeader('x-upsert', 'false');
+    bar.style.display = 'block'; fill.style.width = '0%';
+    say('Uploading ' + file.name + '…');
+    xhr.upload.onprogress = function (e) { if (e.lengthComputable) fill.style.width = Math.round(e.loaded / e.total * 100) + '%'; };
+    xhr.onload = function () {
+        bar.style.display = 'none';
+        if (xhr.status >= 200 && xhr.status < 300) {
+            var url = MW_SB_URL + '/storage/v1/object/public/' + MW_VIDEO_BUCKET + '/' + path;
+            var inp = document.getElementById('splashTessVideoUrl');
+            inp.value = url;
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            if (typeof previewVideoUrl === 'function') previewVideoUrl();
+            mwRenderPreview();
+            say('✅ Uploaded. Click <b>Save Client</b> to keep it, then re-export the bridge.', '#7CFC9A');
+        } else {
+            var msg = '';
+            try { msg = JSON.parse(xhr.responseText).message || ''; } catch (e) { msg = xhr.responseText || ''; }
+            if (/row-level security|policy|unauthorized|403/i.test(msg + ' ' + xhr.status)) {
+                say('❌ Supabase blocked the upload (storage permission). Run the one-time SQL from the 12-12b notes, then try again.', '#ff7b7b');
+            } else {
+                say('❌ Upload failed: ' + (msg || ('error ' + xhr.status)), '#ff7b7b');
+            }
+        }
+    };
+    xhr.onerror = function () { bar.style.display = 'none'; say('❌ Upload failed: no connection to Supabase.', '#ff7b7b'); };
+    xhr.send(file);
+}
+
+// ---------- Live preview (floating panel) ----------
+var mwPv = { mode: localStorage.getItem('mwPvMode') || 'desktop', timer: null, bg: {} };
+try { mwPv.bg.desktop = localStorage.getItem('mwPvBg_desktop') || ''; mwPv.bg.phone = localStorage.getItem('mwPvBg_phone') || ''; } catch (e) {}
+
+function mwOpenPreview() {
+    document.getElementById('mwPvPanel').style.display = 'flex';
+    localStorage.setItem('mwPvOpen', '1');
+    mwSetPreviewMode(mwPv.mode);
+}
+function mwClosePreview() {
+    document.getElementById('mwPvPanel').style.display = 'none';
+    localStorage.setItem('mwPvOpen', '0');
+}
+function mwSetPreviewMode(mode) {
+    mwPv.mode = mode;
+    localStorage.setItem('mwPvMode', mode);
+    document.querySelectorAll('.mw-pv-tab').forEach(function (b) {
+        var on = b.getAttribute('data-mode') === mode;
+        b.style.background = on ? '#f8c400' : 'rgba(255,255,255,0.08)';
+        b.style.color = on ? '#0a0f1e' : '#fff';
+    });
+    document.getElementById('mwPvBgLabel').textContent = mode === 'phone' ? '📷 Phone screenshot' : '📷 Website screenshot';
+    mwRenderPreview(true);
+}
+function mwPvSetBg(input) {
+    var file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    var img = new Image();
+    img.onload = function () {
+        // Shrink so it fits in this browser's storage and stays fast.
+        var maxW = mwPv.mode === 'phone' ? 800 : 1600;
+        var s = Math.min(1, maxW / img.width);
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        var data = c.toDataURL('image/jpeg', 0.82);
+        URL.revokeObjectURL(img.src);
+        mwPv.bg[mwPv.mode] = data;
+        try { localStorage.setItem('mwPvBg_' + mwPv.mode, data); } catch (e) { /* too big to remember; still shown now */ }
+        mwRenderPreview(true);
+    };
+    img.src = URL.createObjectURL(file);
+}
+function mwPvClearBg() {
+    mwPv.bg[mwPv.mode] = '';
+    try { localStorage.removeItem('mwPvBg_' + mwPv.mode); } catch (e) {}
+    mwRenderPreview(true);
+}
+
+function mwPreviewConfig() {
+    var s = {};
+    try { s = (window.configManager.getCurrentConfig().modules || {}).splashScreen || {}; } catch (e) { s = {}; }
+    var adj = mwVideoAdjustValues();
+    s.tessVideoZoom = adj.tessVideoZoom; s.tessVideoPosX = adj.tessVideoPosX; s.tessVideoPosY = adj.tessVideoPosY;
+    return s;
+}
+
+// Debounced re-render; replay=true replays the phone slide-up.
+function mwRenderPreview(replay) {
+    var panel = document.getElementById('mwPvPanel');
+    if (!panel || panel.style.display === 'none') return;
+    clearTimeout(mwPv.timer);
+    mwPv.timer = setTimeout(function () { mwDoRender(!!replay); }, replay ? 0 : 250);
+}
+
+function mwDoRender(replay) {
+    var cfg = mwPreviewConfig();
+    var mode = mwPv.mode;
+    var vw = mode === 'phone' ? 390 : 900, vh = mode === 'phone' ? 844 : 920;
+    var scale = mode === 'phone' ? 0.62 : 0.56;
+    var wrap = document.getElementById('mwPvWrap');
+    var fr = document.getElementById('mwPvFrame');
+    wrap.style.width = Math.round(vw * scale) + 'px';
+    wrap.style.height = Math.round(vh * scale) + 'px';
+    wrap.style.borderRadius = mode === 'phone' ? '18px' : '8px';
+    wrap.style.border = mode === 'phone' ? '6px solid #222' : '1px solid rgba(255,255,255,0.15)';
+    fr.style.width = vw + 'px'; fr.style.height = vh + 'px';
+    fr.style.transform = 'scale(' + scale + ')';
+    fr.srcdoc = mwPreviewDoc(mode, cfg, mwPv.bg[mode] || '', replay);
+}
+
+function mwPreviewDoc(mode, cfg, bg, replay) {
+    var json = JSON.stringify({ cfg: cfg, bg: bg, replay: replay }).replace(/</g, '\\u003c');
+    var tickerCss = '.ticker-container{position:relative;overflow:hidden;white-space:nowrap;padding:8px 0;'
+        + 'background:linear-gradient(90deg,rgba(0,0,0,.9),rgba(248,196,0,.2),rgba(0,0,0,.9));border-top:2px solid #f8c400;'
+        + 'box-shadow:0 -2px 10px rgba(0,0,0,.5);font-size:13px;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.8);}'
+        + '.ticker-content{display:inline-block;animation:ticker 25s linear infinite;padding-left:100%;}'
+        + '@keyframes ticker{0%{transform:translateX(0)}100%{transform:translateX(-100%)}}'
+        + '@keyframes blinkArrow{0%,100%{opacity:1}50%{opacity:.2}}'
+        + '.ticker-item{display:inline-block;padding:0 25px;color:#fff;font-size:13px;font-weight:500;letter-spacing:.5px;}';
+    var base = 'html,body{margin:0;height:100%;font-family:Arial,Helvetica,sans-serif;overflow:hidden;}'
+        + 'body{background:#eef1f5;background-size:cover;background-position:top center;background-repeat:no-repeat;}'
+        + '.mw-fake{padding:24px;color:#8a94a6;font-size:15px;line-height:1.5}'
+        + '.mw-fake .bar{height:56px;background:#d9dee6;border-radius:8px;margin-bottom:22px}'
+        + '.mw-fake .blk{height:14px;background:#dde2ea;border-radius:7px;margin:10px 0}'
+        + '.mw-fake .hero{height:200px;background:#d3d9e2;border-radius:12px;margin:22px 0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 20px}';
+    var desktopCss = '.ov{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}'
+        + '.page{width:400px;max-height:90vh;border-radius:28px;overflow-x:hidden;overflow-y:auto;background:#fff;box-shadow:0 30px 80px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column}'
+        + '.logo{background:#fff;padding:8px 10px 4px;text-align:center}.logo img{width:100%;max-width:500px;height:auto;object-fit:contain}'
+        + '.navy{flex:1;padding:15px 24px 0;display:flex;flex-direction:column;align-items:center;position:relative}'
+        + '.pres{color:#fff;font-size:16px;font-weight:400;margin:0 0 5px;text-transform:uppercase;letter-spacing:1px;text-align:center}'
+        + 'h1{font-family:"Playfair Display",Georgia,serif;font-style:italic;font-weight:700;font-size:2.9rem;color:#fff;display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 0 -20px}'
+        + 'h1 .sp{font-size:1.95rem;filter:drop-shadow(0 0 6px rgba(248,196,0,.7))}'
+        + 'h2{font-style:italic;color:rgba(255,255,255,.92);font-size:1.35rem;font-weight:400;margin:2px 0 22px;text-align:center}'
+        + '.av{width:175px;height:175px;margin:0 auto 20px;border-radius:50%;overflow:hidden;background:#000;border:3px solid rgba(248,196,0,.85);box-shadow:0 0 0 6px rgba(248,196,0,.12),0 20px 40px rgba(0,0,0,.5);position:relative;flex:0 0 auto}'
+        + '.av video{position:absolute;top:0;left:0;width:100%;height:100%}'
+        + '.svc{color:#fff;font-size:14px;margin:55px 0 8px;text-align:center}'
+        + '.navy .ticker-container{width:calc(100% + 48px);margin:0 -24px 15px;z-index:2}'
+        + '.bgp{align-self:stretch;margin:0 -24px;padding:20px 20px 25px;display:flex;flex-direction:column;align-items:center;gap:10px}'
+        + '.pb,.sbn{border:0;border-radius:8px;cursor:pointer;width:95%;max-width:320px;font-family:inherit}'
+        + '.pb{padding:14px 15px;font-size:16px;font-weight:700;box-shadow:0 4px 15px rgba(0,0,0,.5)}'
+        + '.sbn{padding:12px 15px;font-size:14px;font-weight:600}';
+
+    var script = ''
+        + 'var D=' + json + ';var cfg=D.cfg||{};'
+        + mwVideoXform.toString() + ';'
+        + 'if(D.bg){document.body.style.backgroundImage="url("+D.bg+")";}else{document.getElementById("fake").style.display="block";}'
+        + 'function vid(){if(!cfg.tessVideoUrl)return null;var v=document.createElement("video");v.className="mw-tess-video";v.src=cfg.tessVideoUrl;v.autoplay=true;v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("muted","");v.style.objectFit=cfg.tessVideoFit||"cover";v.style.transform=mwVideoXform(cfg);return v;}'
+        + 'function ticker(){var k=String(cfg.tickerKeywords||"").split(",").map(function(s){return s.trim()}).filter(Boolean);if(!k.length)return null;var tc=document.createElement("div");tc.className="ticker-container";var t=document.createElement("div");t.className="ticker-content";k.concat(k).forEach(function(w){var s=document.createElement("span");s.className="ticker-item";s.textContent="\\u2B50 "+w;t.appendChild(s)});tc.appendChild(t);return tc;}'
+        ;
+    if (mode === 'phone') {
+        script += ''
+            + 'function trackEvent(){}'
+            + 'function activateTess(){var o=document.getElementById("splashOverlay");if(o)o.remove();var m=document.getElementById("note");m.textContent="Tess would start here (preview only).";m.style.display="block";setTimeout(function(){m.style.display="none";showPhoneSheet(cfg)},1800);}'
+            + 'function justBrowsing(){var o=document.getElementById("splashOverlay");if(o)o.remove();var m=document.getElementById("note");m.textContent="Just Browsing: the gold Tess button would show in the corner.";m.style.display="block";setTimeout(function(){m.style.display="none";showPhoneSheet(cfg)},1800);}'
+            + showPhoneSheet.toString() + ';'
+            + 'showPhoneSheet(cfg,D.replay?1500:99999);'
+            + 'if(!D.replay){var sh=document.getElementById("splashOverlay");sh.style.transition="none";sh.classList.add("mw-open");void sh.offsetHeight;sh.style.transition="";}'
+            + 'var sv=document.querySelector("#splashOverlay video");if(sv)sv.className="mw-tess-video";';
+    } else {
+        script += ''
+            + 'var C=cfg.gradientCenter||"#1e4a8a",O=cfg.gradientOuter||"#0a1a2f";'
+            + 'var ov=document.createElement("div");ov.className="ov";var pg=document.createElement("div");pg.className="page";ov.appendChild(pg);'
+            + 'var br=cfg.branding||{};if(br.logo||br.name){var lb=document.createElement("div");lb.className="logo";var blk=br.logoBarBg==="black";lb.style.background=blk?"#000":"#fff";'
+            + 'if(br.logo){var im=document.createElement("img");im.src=br.logo;lb.appendChild(im);}else{var sp=document.createElement("span");sp.textContent=br.name;sp.style.cssText="font-size:20px;font-weight:700;color:"+(blk?"#fff":"#333");lb.appendChild(sp);}pg.appendChild(lb);}'
+            + 'var nv=document.createElement("div");nv.className="navy";nv.style.background="linear-gradient(180deg,"+C+" 0%,"+O+" 75%,transparent 100%)";pg.appendChild(nv);'
+            + 'function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}'
+            + 'nv.appendChild(el("h3","pres",cfg.presentsText||"Presents:"));'
+            + 'var h=el("h1");h.appendChild(el("span","sp","\\u2728"));h.appendChild(document.createTextNode(cfg.title||"Tess"));nv.appendChild(h);'
+            + 'nv.appendChild(el("h2",null,cfg.subtitle||"Your Helpful AI Web Assistant"));'
+            + 'var av=el("div","av");var v=vid();if(v)av.appendChild(v);nv.appendChild(av);'
+            + 'nv.appendChild(el("div","svc",cfg.serviceLine||"Offering Friendly Customer Service 24/7!"));'
+            + 'var tk=ticker();if(tk)nv.appendChild(tk);'
+            + 'var bg=el("div","bgp");'
+            + 'var pb=cfg.primaryButton||{},sb=cfg.secondaryButton||{};'
+            + 'var b1=el("button","pb",(pb.text||"Get AI help with Tess")+" ");b1.style.background="linear-gradient(145deg,"+(pb.gradientTop||"#f8c400")+","+(pb.gradientBottom||"#d4a000")+")";b1.style.color=pb.textColor||"#0a0f1e";var ar=el("span",null,"\\u25B6");ar.style.cssText="color:#fff;animation:blinkArrow 1.2s ease-in-out infinite";b1.appendChild(ar);'
+            + 'var b2=el("button","sbn",sb.text||"Just Browsing");b2.style.background="linear-gradient(145deg,"+(sb.gradientTop||"#3a4050")+","+(sb.gradientBottom||"#2a2f3f")+")";b2.style.color=sb.textColor||"#ffffff";'
+            + 'bg.appendChild(b1);bg.appendChild(b2);nv.appendChild(bg);document.body.appendChild(ov);';
+    }
+    return '<!DOCTYPE html><html><head><meta charset="utf-8">'
+        + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,600;1,700&display=swap">'
+        + '<style>' + base + tickerCss + (mode === 'phone' ? '' : desktopCss)
+        + '#note{display:none;position:fixed;left:16px;right:16px;bottom:40px;background:rgba(0,0,0,.85);color:#f8c400;padding:14px;border-radius:12px;text-align:center;font-size:15px;z-index:100000}'
+        + '</style></head><body>'
+        + '<div id="fake" class="mw-fake" style="display:none"><div class="bar"></div><div class="blk" style="width:70%"></div><div class="blk" style="width:55%"></div>'
+        + '<div class="hero">Upload a screenshot of the client\'s website (button below the preview) to see Tess on their real page.</div>'
+        + '<div class="blk"></div><div class="blk" style="width:85%"></div><div class="blk" style="width:60%"></div><div class="blk"></div></div>'
+        + '<div id="note"></div>'
+        + '<script>' + script + '<\/script></body></html>';
+}
+
+// Re-render when any splash / panel / video setting changes.
+document.addEventListener('input', mwPvWatch, true);
+document.addEventListener('change', mwPvWatch, true);
+function mwPvWatch(e) {
+    var id = (e.target && e.target.id) || '';
+    if (/^tessVideo(Zoom|PosX|PosY)$/.test(id)) return;            // handled live by mwVideoAdjustChanged
+    if (/^(splash|mobileSheet|tessVideo|persistent)/.test(id)) mwRenderPreview(false);
+}
+document.addEventListener('DOMContentLoaded', function () {
+    if (localStorage.getItem('mwPvOpen') === '1') setTimeout(mwOpenPreview, 800);
+});
+
 </script>
 </body>
 </html>
